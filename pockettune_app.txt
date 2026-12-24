@@ -1121,6 +1121,17 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+
+  /* v1.1 UI Polish */
+  .app-shell { box-shadow: 0 0 60px rgba(0, 0, 0, 0.65); }
+  .topbar { padding: 13px 14px 11px; }
+  .brand-dot { background: linear-gradient(135deg, var(--accent), #0ea5e9); color: #051109; }
+  .nav-btn.active svg { transform: translateY(-1px); filter: drop-shadow(0 2px 8px var(--accent-dim)); }
+  .nav-btn.active::after { content: ''; display: block; width: 20px; height: 3px; border-radius: 99px; background: var(--accent); margin-top: 2px; }
+  .swipe-card { border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 24px 48px rgba(0,0,0,0.55); }
+  .vault-card { border-left: 3px solid var(--accent); }
+  .track-row:hover { border-color: rgba(255,255,255,0.18); }
+  .big-cover { box-shadow: 0 24px 48px rgba(0,0,0,0.55), 0 0 40px var(--accent-dim); }
 </style>
 </head>
 <body>
@@ -1259,6 +1270,7 @@
             <input id="localAudioInput" type="file" accept="audio/*,video/*" multiple style="display:none;">
             <button id="sleepTimerBtn" type="button" class="btn-secondary">Sleep: Off</button>
             <button id="clearVaultBtn" type="button" class="btn-secondary">Clear</button>
+            <button id="checkUpdateBtn" type="button" class="btn-secondary">Check Updates</button>
           </div>
         </div>
 
@@ -1421,6 +1433,7 @@
       <button id="fullSaveVaultBtn" type="button" class="btn-secondary">Save to App Vault</button>
       <button id="fullAddPlaylistBtn" type="button" class="btn-secondary">Add to Playlist</button>
       <button id="fullExportBtn" type="button" class="btn-secondary">Export File</button>
+      <button id="fullOpenFullBtn" type="button" class="btn-primary">Full Song ↗</button>
     </div>
   </div>
 </div>
@@ -2118,18 +2131,12 @@
       t.artist.toLowerCase().includes(q.toLowerCase())
     );
 
-    if (!navigator.onLine) {
-      searchTracks = localMatches.length ? localMatches : localCombined;
-      queue = [...searchTracks];
-      el('searchHeading').textContent = `Offline Search (${searchTracks.length} ready)`;
-      renderSearchResults();
-      updateBadge('Offline Ready', true);
-      return;
-    }
-
     try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 8000);
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=25`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(tid);
       if (!res.ok) throw new Error('Network error');
       const data = await res.json();
       const items = (data.results || []).filter(r => r.previewUrl).map((r, i) => ({
@@ -2163,7 +2170,6 @@
 
   /* ---------- Voice Search ---------- */
   function startVoiceSearch() {
-    if (!navigator.onLine) { toast('Offline: type to search saved & demo songs'); return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { toast('Voice search not supported in this browser'); return; }
     const btn = el('voiceSearchBtn');
@@ -2245,7 +2251,7 @@
     el('fullCover').innerHTML = renderCoverInner(currentTrack);
     const saved = vaultMeta.some(v => v.id === currentTrack.id);
     el('fullSaveVaultBtn').textContent = saved ? 'Saved in Vault ✓' : 'Save to App Vault';
-    el('playerSourceBadge').textContent = saved ? 'App Vault (Offline)' : currentTrack.isDemo ? 'Offline Synth Chorus' : 'Internet Chorus Preview';
+    el('playerSourceBadge').textContent = saved ? 'App Vault (Full Offline)' : currentTrack.isDemo ? (isSwipeChorusMode ? 'Chorus Loop' : 'Full Demo Track') : 'Online 30s Preview';
   }
 
   function renderSearchResults() {
@@ -2354,17 +2360,12 @@
       .slice()
       .sort((a, b) => scoreOfflineTrackForVibe(b, vibe, existingIds) - scoreOfflineTrackForVibe(a, vibe, existingIds));
 
-    if (!navigator.onLine) {
-      swipeQueue = sortedOffline.filter(t => !existingIds.has(t.id));
-      if (!swipeQueue.length) swipeQueue = sortedOffline;
-      if (badge) badge.textContent = `Offline vibe: ${vibe.label}`;
-      renderSwipeCard(autoPlay);
-      return;
-    }
-
     try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 8000);
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(vibe.query)}&media=music&entity=song&limit=25`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(tid);
       if (reqId !== swipeVibeReqId) return;
       if (!res.ok) throw new Error('Network error');
       const data = await res.json();
@@ -2798,6 +2799,33 @@
   el('fullSaveVaultBtn').addEventListener('click', () => currentTrack && saveTrackToVault(currentTrack));
   el('fullAddPlaylistBtn').addEventListener('click', () => currentTrack && openPickPlaylist(currentTrack));
   el('fullExportBtn').addEventListener('click', () => currentTrack && exportTrackFile(currentTrack));
+  el('fullOpenFullBtn').addEventListener('click', () => {
+    if (!currentTrack) return;
+    const q = encodeURIComponent(`${currentTrack.title} ${currentTrack.artist}`);
+    window.open(`https://music.youtube.com/search?q=${q}`, '_blank', 'noopener');
+  });
+  el('checkUpdateBtn').addEventListener('click', async () => {
+    const btn = el('checkUpdateBtn');
+    btn.textContent = 'Checking…';
+    try {
+      const res = await fetch('https://api.github.com/repos/CtyZx/pockettune-android/releases/latest');
+      if (!res.ok) throw new Error('No release yet');
+      const data = await res.json();
+      const apkAsset = (data.assets || []).find(a => a.name && a.name.endsWith('.apk'));
+      if (apkAsset && apkAsset.browser_download_url) {
+        toast(`Latest: ${data.tag_name || 'v1.1'} — opening APK`);
+        window.open(apkAsset.browser_download_url, '_blank', 'noopener');
+      } else if (data.html_url) {
+        window.open(data.html_url, '_blank', 'noopener');
+      } else {
+        toast('You are on the latest version');
+      }
+    } catch (e) {
+      toast('Could not check updates — check internet');
+    } finally {
+      btn.textContent = 'Check Updates';
+    }
+  });
 
   el('seekBar').addEventListener('input', e => {
     const pct = Number(e.target.value) / 100;
