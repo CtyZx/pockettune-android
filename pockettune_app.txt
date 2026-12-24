@@ -1,0 +1,2824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PocketTune — Lite Offline Music Player &amp; Swipe Discovery</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --surface: #131722;
+    --surface-2: #1c2231;
+    --surface-3: #252d40;
+    --text: #f3f6fb;
+    --muted: #93a0b8;
+    --accent: #1db954;
+    --accent-dim: rgba(29, 185, 84, 0.16);
+    --danger: #f05252;
+    --danger-dim: rgba(240, 82, 82, 0.16);
+    --border: rgba(255, 255, 255, 0.09);
+    --radius: 16px;
+    --radius-sm: 10px;
+    --nav-h: 62px;
+    --mini-h: 64px;
+    --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bg-dim: 0.72;
+    --bg-blur: 6px;
+    --glass: rgba(19, 23, 34, 0.86);
+    --glass-2: rgba(28, 34, 49, 0.88);
+    --glass-nav: rgba(11, 13, 18, 0.90);
+    --row-pad: 8px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #07080c;
+    color: var(--text);
+    font-family: var(--font-stack);
+    font-size: 14px;
+    line-height: 1.4;
+    overflow: hidden;
+  }
+
+  /* Centered phone-friendly shell that expands cleanly on mobile */
+  .app-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    background: var(--bg);
+    overflow: hidden;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    transition: background 0.25s ease, color 0.2s ease;
+  }
+
+  /* Custom Uploaded Background Layer */
+  .bg-layer {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(var(--bg-blur));
+    transform: scale(1.06);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  .bg-layer.active { opacity: 1; }
+
+  .bg-dimmer {
+    position: absolute;
+    inset: 0;
+    background: var(--bg);
+    opacity: var(--bg-dim);
+    pointer-events: none;
+    z-index: 1;
+    display: none;
+  }
+
+  .bg-dimmer.active { display: block; }
+
+  .app-layer {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  @media (max-width: 540px) {
+    .app-shell {
+      max-width: 100%;
+      border: none;
+    }
+  }
+
+  /* Top App Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 10px;
+    background: var(--glass-nav);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .brand-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: calc(var(--radius-sm) * 0.9);
+    background: var(--accent);
+    color: #08120c;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px var(--accent-dim);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .icon-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  }
+
+  .icon-btn:active { transform: scale(0.92); }
+
+  .icon-btn.active {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .icon-btn svg {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+
+  .pill-badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--glass-2);
+    color: var(--muted);
+    white-space: nowrap;
+    border: 1px solid var(--border);
+  }
+
+  .pill-badge.live {
+    color: var(--accent);
+    background: var(--accent-dim);
+    border-color: transparent;
+  }
+
+  .pill-badge.offline {
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.25);
+  }
+
+  /* Views Container */
+  .views {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px 16px;
+  }
+
+  .view {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .view.active { display: flex; }
+
+  /* Search Bar */
+  .search-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 6px 5px 14px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .search-wrap:focus-within { border-color: var(--accent); }
+
+  .search-wrap svg.search-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 6px 0;
+  }
+
+  .search-input::placeholder { color: var(--muted); }
+
+  .voice-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--surface-2);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .voice-btn.listening {
+    background: var(--danger);
+    color: #fff;
+    animation: pulseRing 1.1s infinite;
+  }
+
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(240, 82, 82, 0.55); }
+    70% { box-shadow: 0 0 0 10px rgba(240, 82, 82, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(240, 82, 82, 0); }
+  }
+
+  .search-go {
+    border: none;
+    background: var(--accent);
+    color: #08120c;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 0 13px;
+    height: 32px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Quick Mood Chips */
+  .chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+
+  .chip {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .chip.active, .chip:hover {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Section Headers */
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 2px;
+  }
+
+  .section-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+
+  .text-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+
+  /* Track Rows */
+  .track-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .track-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: var(--row-pad);
+    border-radius: var(--radius-sm);
+    background: var(--glass);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.1s, border-color 0.15s;
+  }
+
+  .track-row:active { transform: scale(0.985); }
+
+  .track-row.playing {
+    border-color: var(--accent);
+    background: var(--glass-2);
+  }
+
+  .cover {
+    width: 44px;
+    height: 44px;
+    border-radius: calc(var(--radius-sm) * 0.85);
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    color: rgba(255,255,255,0.95);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .track-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .track-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-sub {
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .track-actions {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .row-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .row-btn:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+
+  .row-btn.saved { color: var(--accent); }
+  .row-btn.del:hover { color: var(--danger); }
+  .row-btn svg { width: 16px; height: 16px; }
+
+  /* SWIPE MODE */
+  .swipe-view {
+    min-height: 100%;
+    gap: 10px;
+  }
+
+  .swipe-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .target-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .playlist-selector-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .playlist-select {
+    appearance: none;
+    background: var(--glass-2);
+    border: 1.5px solid var(--accent);
+    color: var(--text);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 13.5px;
+    padding: 8px 34px 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    max-width: 245px;
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--accent) 50%), linear-gradient(135deg, var(--accent) 50%, transparent 50%);
+    background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+
+  .swipe-stage {
+    position: relative;
+    flex: 1;
+    min-height: 318px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .swipe-card {
+    position: relative;
+    width: 100%;
+    max-width: 340px;
+    border-radius: calc(var(--radius) * 1.2);
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    cursor: grab;
+    will-change: transform;
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+
+  .swipe-card.dragging { transition: none; cursor: grabbing; }
+
+  .swipe-art {
+    position: relative;
+    width: 100%;
+    height: 225px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .swipe-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+
+  .swipe-art-initial {
+    font-size: 68px;
+    font-weight: 800;
+    color: rgba(255,255,255,0.88);
+    letter-spacing: -0.04em;
+  }
+
+  .chorus-badge {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: rgba(11, 13, 18, 0.78);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .eq-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 10px;
+  }
+
+  .eq-bars span {
+    width: 2.5px;
+    height: 4px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .eq-bars.on span:nth-child(1) { animation: bar 0.6s infinite alternate; }
+  .eq-bars.on span:nth-child(2) { animation: bar 0.45s 0.1s infinite alternate; }
+  .eq-bars.on span:nth-child(3) { animation: bar 0.7s 0.2s infinite alternate; }
+
+  @keyframes bar { from { height: 3px; } to { height: 11px; } }
+
+  .stamp {
+    position: absolute;
+    top: 16px;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    padding: 4px 12px;
+    border-radius: 8px;
+    border: 3px solid;
+    opacity: 0;
+    pointer-events: none;
+    transform: rotate(-12deg);
+  }
+
+  .stamp.keep {
+    left: 16px;
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgba(11, 13, 18, 0.62);
+  }
+
+  .stamp.skip {
+    right: 16px;
+    color: var(--danger);
+    border-color: var(--danger);
+    background: rgba(11, 13, 18, 0.62);
+    transform: rotate(12deg);
+  }
+
+  .swipe-info { padding: 13px 15px 15px; }
+
+  .swipe-title {
+    font-size: 17px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .swipe-artist {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .swipe-progress {
+    margin-top: 10px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--surface-3);
+    overflow: hidden;
+  }
+
+  .swipe-progress > div {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.2s linear;
+  }
+
+  .swipe-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 4px 0 4px;
+  }
+
+  .sw-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s, background 0.15s;
+  }
+
+  .sw-btn:active { transform: scale(0.91); }
+  .sw-btn.sm { width: 42px; height: 42px; }
+  .sw-btn.skip { border-color: rgba(240,82,82,0.5); color: var(--danger); background: var(--danger-dim); }
+  .sw-btn.keep { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .sw-btn svg { width: 22px; height: 22px; }
+  .sw-btn.sm svg { width: 17px; height: 17px; }
+
+  /* Playlist Grid */
+  .pl-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .pl-card:hover { border-color: var(--accent); }
+
+  .pl-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: calc(var(--radius-sm) * 0.9);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 18px;
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .pl-info { flex: 1; min-width: 0; }
+  .pl-name {
+    font-weight: 700;
+    font-size: 14.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pl-count { font-size: 12px; color: var(--muted); }
+
+  /* Vault Card */
+  .vault-card {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .vault-title {
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .vault-desc { font-size: 12px; color: var(--muted); }
+
+  /* Customization Panel */
+  .opt-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .opt-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .theme-swatch {
+    appearance: none;
+    border: 1.5px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    border-radius: var(--radius-sm);
+    padding: 8px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .theme-swatch.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-dim);
+  }
+
+  .swatch-dot {
+    width: 28px;
+    height: 18px;
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+
+  .font-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .choice-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .choice-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .slider-row input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+
+  .accent-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .accent-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+  }
+
+  .accent-dot.active { border-color: #fff; transform: scale(1.1); }
+
+  /* Buttons */
+  .btn-primary {
+    appearance: none;
+    border: none;
+    background: var(--accent);
+    color: #08120c;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 12.5px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-secondary {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 12px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .empty {
+    text-align: center;
+    padding: 26px 16px;
+    color: var(--muted);
+    background: var(--glass);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+  }
+
+  /* Mini Player */
+  .mini-player {
+    height: var(--mini-h);
+    background: var(--glass-nav);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .mini-progress {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 2.5px;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.25s linear;
+  }
+
+  .mini-meta { flex: 1; min-width: 0; cursor: pointer; }
+  .mini-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mini-artist {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-ctrls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Bottom Navigation */
+  .bottom-nav {
+    height: var(--nav-h);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--glass-nav);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .nav-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .nav-btn svg { width: 20px; height: 20px; }
+  .nav-btn.active { color: var(--accent); }
+  .nav-btn { position: relative; }
+  .nav-badge { position: absolute; top: 5px; right: calc(50% - 20px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: #08120c; font-size: 10px; font-weight: 800; display: none; align-items: center; justify-content: center; }
+  .nav-badge.show { display: inline-flex; }
+  .q-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; }
+  .q-status { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+  .q-status.active { background: var(--accent-dim); color: var(--accent); }
+  .q-status.failed { background: var(--danger-dim); color: var(--danger); }
+
+  /* Sheets / Modals */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+
+  .sheet-backdrop.open { display: flex; }
+
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    background: var(--bg);
+    color: var(--text);
+    border-top-left-radius: 22px;
+    border-top-right-radius: 22px;
+    border: 1px solid var(--border);
+    padding: 16px 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .big-cover {
+    width: 210px;
+    height: 210px;
+    border-radius: calc(var(--radius) * 1.15);
+    margin: 0 auto;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    font-size: 64px;
+    font-weight: 800;
+    color: #fff;
+    box-shadow: 0 18px 36px rgba(0,0,0,0.45);
+  }
+
+  .big-cover img { width: 100%; height: 100%; object-fit: cover; }
+
+  .seek-row { display: flex; flex-direction: column; gap: 4px; }
+  .seek-row input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .time-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .full-ctrls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+  }
+
+  .play-fab {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #08120c;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 20px var(--accent-dim);
+  }
+
+  .play-fab svg { width: 26px; height: 26px; }
+
+  .input-box {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .input-box:focus { border-color: var(--accent); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 138px;
+    transform: translateX(-50%) translateY(10px);
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 90;
+    max-width: 90%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .inline-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+</style>
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <div class="bg-layer" id="bgLayer"></div>
+  <div class="bg-dimmer" id="bgDimmer"></div>
+
+  <div class="app-layer">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        </div>
+        PocketTune
+      </div>
+      <div class="top-actions">
+        <span id="modeBadge" class="pill-badge live">Offline Ready</span>
+        <button id="themeBtn" type="button" class="icon-btn" title="Customize Theme, Font &amp; Background" aria-label="Customize app appearance">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
+        </button>
+        <button id="shuffleBtn" type="button" class="icon-btn" title="Shuffle" aria-label="Toggle Shuffle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+        </button>
+        <button id="repeatBtn" type="button" class="icon-btn" title="Repeat" aria-label="Cycle Repeat Mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="views">
+      <!-- SEARCH VIEW -->
+      <section id="view-search" class="view active" aria-label="Search Music">
+        <form id="searchForm" class="search-wrap" autocomplete="off">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Search songs, artists, or tap mic..." aria-label="Search songs or artists">
+          <button id="voiceSearchBtn" type="button" class="voice-btn" title="Voice Search" aria-label="Voice Search">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+          </button>
+          <button type="submit" class="search-go">Find</button>
+        </form>
+
+        <div class="chips" id="moodChips">
+          <button type="button" class="chip active" data-q="OPM hits">OPM Hits</button>
+          <button type="button" class="chip" data-q="lofi chill">Lo-Fi Chill</button>
+          <button type="button" class="chip" data-q="pop chorus">Pop</button>
+          <button type="button" class="chip" data-q="acoustic indie">Acoustic</button>
+          <button type="button" class="chip" data-q="hip hop">Hip-Hop</button>
+          <button type="button" class="chip" data-q="workout edm">Workout</button>
+        </div>
+
+        <div class="section-head">
+          <span id="searchHeading" class="section-title">Built-in Offline Tracks</span>
+          <button id="loadSwipeFromSearch" type="button" class="text-btn">Swipe these →</button>
+        </div>
+
+        <div id="searchResults" class="track-list"></div>
+      </section>
+
+      <!-- SWIPE MODE VIEW -->
+      <section id="view-swipe" class="view swipe-view" aria-label="Swipe Discovery">
+        <div class="swipe-header">
+          <span class="target-label">Right swipe adds to playlist</span>
+          <div class="playlist-selector-wrap">
+            <select id="swipePlaylistSelect" class="playlist-select" aria-label="Target playlist for swipes"></select>
+            <button id="refreshVibeBtn" type="button" class="icon-btn" title="Refresh vibe matches" aria-label="Refresh vibe matches">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            </button>
+            <button id="quickNewPlaylistBtn" type="button" class="icon-btn" title="New Playlist" aria-label="Create new playlist">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+          </div>
+          <span id="swipeVibeBadge" class="pill-badge live" style="font-size:10.5px;">Vibe match: Ready</span>
+        </div>
+
+        <div class="swipe-stage" id="swipeStage">
+          <div id="swipeCard" class="swipe-card">
+            <div class="swipe-art" id="swipeArt">
+              <span class="swipe-art-initial" id="swipeInitial">♪</span>
+              <span class="stamp keep" id="stampKeep">KEEP</span>
+              <span class="stamp skip" id="stampSkip">SKIP</span>
+              <div class="chorus-badge">
+                <span class="eq-bars" id="swipeEq"><span></span><span></span><span></span></span>
+                <span id="chorusLabel">Chorus Preview</span>
+              </div>
+            </div>
+            <div class="swipe-info">
+              <div class="swipe-title" id="swipeTitle">Ready to swipe</div>
+              <div class="swipe-artist" id="swipeArtist">Drag card left / right or tap buttons</div>
+              <div class="swipe-progress"><div id="swipeProgressBar"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="swipe-controls">
+          <button id="swipeUndoBtn" type="button" class="sw-btn sm" title="Undo last swipe" aria-label="Undo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+          </button>
+          <button id="swipeSkipBtn" type="button" class="sw-btn skip" title="Skip (Left)" aria-label="Skip track">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+          <button id="swipePlayBtn" type="button" class="sw-btn sm" title="Replay Chorus" aria-label="Play or pause chorus">
+            <svg id="swipePlayIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </button>
+          <button id="swipeKeepBtn" type="button" class="sw-btn keep" title="Add to Playlist (Right)" aria-label="Add track to playlist">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+          </button>
+        </div>
+        <div style="text-align:center;font-size:11.5px;color:var(--muted);" id="swipeCounter">0 tracks left in queue</div>
+      </section>
+
+      <!-- PLAYLISTS VIEW -->
+      <section id="view-playlists" class="view" aria-label="Playlists">
+        <div class="section-head">
+          <span class="section-title">Your Playlists</span>
+          <button id="createPlaylistBtn" type="button" class="btn-primary">+ New Playlist</button>
+        </div>
+        <div id="playlistGrid" class="track-list"></div>
+        <div id="playlistDetail" style="display:none;flex-direction:column;gap:8px;margin-top:4px;"></div>
+      </section>
+
+      <!-- APP VAULT (SEPARATE DOWNLOAD FOLDER) VIEW -->
+      <section id="view-vault" class="view" aria-label="Private App Folder">
+        <div class="vault-card">
+          <div class="vault-title">
+            <span>App-Only Folder (Isolated Vault)</span>
+            <span id="vaultSizeBadge" class="pill-badge live">0 KB</span>
+          </div>
+          <div class="vault-desc">
+            Works 100% offline. Downloaded and imported songs stay inside PocketTune's private IndexedDB storage — separate from your phone's Music/Downloads gallery and other music players.
+          </div>
+          <div class="inline-row" style="margin-top:2px;">
+            <button id="playVaultAllBtn" type="button" class="btn-primary">Play Vault</button>
+            <label for="localAudioInput" class="btn-secondary" style="cursor:pointer;">+ Import Media</label>
+            <input id="localAudioInput" type="file" accept="audio/*,video/*" multiple style="display:none;">
+            <button id="sleepTimerBtn" type="button" class="btn-secondary">Sleep: Off</button>
+            <button id="clearVaultBtn" type="button" class="btn-secondary">Clear</button>
+          </div>
+        </div>
+
+        <div class="section-head">
+          <span class="section-title">Saved Offline Inside App</span>
+          <span id="vaultCountLabel" style="font-size:12px;color:var(--muted);">0 songs</span>
+        </div>
+        <div id="dlQueueSection" style="display:none;flex-direction:column;gap:6px;">
+          <div class="section-head"><span class="section-title">Download Queue</span><span id="dlQueueMeta" style="font-size:11.5px;color:var(--muted);"></span></div>
+          <div id="dlQueueList" class="track-list"></div>
+        </div>
+        <div id="vaultList" class="track-list"></div>
+      </section>
+    </main>
+
+    <!-- Mini Player -->
+    <div class="mini-player" id="miniPlayer">
+      <div class="mini-progress" id="miniProgress"></div>
+      <div class="cover" id="miniCover" style="width:42px;height:42px;background:linear-gradient(135deg,#1db954,#14532d);">♪</div>
+      <div class="mini-meta" id="openFullPlayerBtn">
+        <div class="mini-title" id="miniTitle">Nothing playing</div>
+        <div class="mini-artist" id="miniArtist">Search, import, or swipe to start</div>
+      </div>
+      <div class="mini-ctrls">
+        <button id="miniPrevBtn" type="button" class="row-btn" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path></svg>
+        </button>
+        <button id="miniPlayBtn" type="button" class="icon-btn active" aria-label="Play or pause">
+          <svg id="miniPlayIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        </button>
+        <button id="miniNextBtn" type="button" class="row-btn" aria-label="Next track">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 18h2V6h-2zM6 18l8.5-6L6 6z"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Nav -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-tab="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        Search
+      </button>
+      <button type="button" class="nav-btn" data-tab="swipe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="14" height="16" rx="3"></rect><path d="M17 7l4 1-3 13-4-1"></path></svg>
+        Swipe
+      </button>
+      <button type="button" class="nav-btn" data-tab="playlists">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+        Playlists
+      </button>
+      <button type="button" class="nav-btn" data-tab="vault">
+        <span id="vaultNavBadge" class="nav-badge">0</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        Vault
+      </button>
+    </nav>
+  </div>
+</div>
+
+<!-- Customize Appearance Modal -->
+<div class="sheet-backdrop" id="themeSheet">
+  <div class="sheet">
+    <div class="sheet-head">
+      <strong style="font-size:16px;">Customize Look &amp; Feel</strong>
+      <button id="closeThemeSheet" type="button" class="icon-btn" aria-label="Close customization">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Theme Preset</span>
+      <div class="theme-grid" id="themeGrid"></div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Accent Color</span>
+      <div class="accent-row" id="accentRow"></div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Font Style (100% Offline System Fonts)</span>
+      <div class="font-grid" id="fontGrid"></div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Custom Background Image</span>
+      <div class="inline-row">
+        <label for="bgUploadInput" class="btn-primary" style="cursor:pointer;">Upload Photo</label>
+        <input id="bgUploadInput" type="file" accept="image/*" style="display:none;">
+        <button id="removeBgBtn" type="button" class="btn-secondary">Remove Photo</button>
+      </div>
+      <div class="slider-row">
+        <span class="opt-label"><span>Background Blur</span><span id="blurVal">6px</span></span>
+        <input id="bgBlurSlider" type="range" min="0" max="20" value="6">
+      </div>
+      <div class="slider-row">
+        <span class="opt-label"><span>Overlay Darkness</span><span id="dimVal">72%</span></span>
+        <input id="bgDimSlider" type="range" min="25" max="92" value="72">
+      </div>
+    </div>
+
+    <div class="opt-group">
+      <span class="opt-label">Card Corners &amp; Layout Density</span>
+      <div class="inline-row" id="cornerRow">
+        <button type="button" class="choice-btn" data-radius="20">Pill</button>
+        <button type="button" class="choice-btn" data-radius="14">Soft</button>
+        <button type="button" class="choice-btn" data-radius="6">Sharp</button>
+        <button type="button" class="choice-btn" id="compactToggle">Compact: Off</button>
+      </div>
+    </div>
+
+    <button id="resetLookBtn" type="button" class="btn-secondary" style="width:100%;">Reset Appearance to Default</button>
+  </div>
+</div>
+
+<!-- Fullscreen Player Sheet -->
+<div class="sheet-backdrop" id="playerSheet">
+  <div class="sheet">
+    <div class="sheet-head">
+      <span class="pill-badge" id="playerSourceBadge">Offline Ready</span>
+      <button id="closePlayerSheet" type="button" class="icon-btn" aria-label="Close player">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+
+    <div class="big-cover" id="fullCover" style="background:linear-gradient(135deg,#1db954,#0f3d21);">♪</div>
+
+    <div style="text-align:center;">
+      <div id="fullTitle" style="font-size:19px;font-weight:800;">Nothing playing</div>
+      <div id="fullArtist" style="font-size:13.5px;color:var(--muted);margin-top:2px;">—</div>
+    </div>
+
+    <div class="seek-row">
+      <input type="range" id="seekBar" min="0" max="100" value="0" aria-label="Seek position">
+      <div class="time-row">
+        <span id="curTime">0:00</span>
+        <span id="durTime">0:30</span>
+      </div>
+    </div>
+
+    <div class="full-ctrls">
+      <button id="fullShuffleBtn" type="button" class="row-btn" aria-label="Shuffle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+      </button>
+      <button id="fullPrevBtn" type="button" class="row-btn" style="width:42px;height:42px;" aria-label="Previous">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path></svg>
+      </button>
+      <button id="fullPlayBtn" type="button" class="play-fab" aria-label="Play or pause">
+        <svg id="fullPlayIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+      </button>
+      <button id="fullNextBtn" type="button" class="row-btn" style="width:42px;height:42px;" aria-label="Next">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M16 18h2V6h-2zM6 18l8.5-6L6 6z"></path></svg>
+      </button>
+      <button id="fullRepeatBtn" type="button" class="row-btn" aria-label="Repeat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+      </button>
+    </div>
+
+    <div class="inline-row" style="justify-content:center;">
+      <button id="fullSaveVaultBtn" type="button" class="btn-secondary">Save to App Vault</button>
+      <button id="fullAddPlaylistBtn" type="button" class="btn-secondary">Add to Playlist</button>
+      <button id="fullExportBtn" type="button" class="btn-secondary">Export File</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Playlist Modal -->
+<div class="sheet-backdrop" id="playlistModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <strong style="font-size:16px;">Create New Playlist</strong>
+      <button id="closePlaylistModal" type="button" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <input id="newPlaylistName" class="input-box" type="text" placeholder="e.g., Road Trip, Late Night, Gym" maxlength="40">
+    <button id="confirmCreatePlaylist" type="button" class="btn-primary" style="width:100%;padding:11px;">Create Playlist</button>
+  </div>
+</div>
+
+<!-- Add Track to Playlist Modal -->
+<div class="sheet-backdrop" id="pickPlaylistModal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <strong style="font-size:16px;">Add to Playlist</strong>
+      <button id="closePickModal" type="button" class="icon-btn" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div id="pickPlaylistList" class="track-list"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Themes, Fonts & Accents (100% zero-network) ---------- */
+  const THEMES = [
+    { id: 'emerald', name: 'Emerald', bg: '#0b0d12', surface: '#131722', s2: '#1c2231', s3: '#252d40', text: '#f3f6fb', muted: '#93a0b8', accent: '#1db954', border: 'rgba(255,255,255,0.09)', glass: 'rgba(19,23,34,0.84)', g2: 'rgba(28,34,49,0.88)', gnav: 'rgba(11,13,18,0.90)' },
+    { id: 'ocean', name: 'Ocean', bg: '#071019', surface: '#0e1b29', s2: '#16283c', s3: '#1f3650', text: '#eaf4ff', muted: '#89a7c7', accent: '#38bdf8', border: 'rgba(148,210,255,0.12)', glass: 'rgba(14,27,41,0.84)', g2: 'rgba(22,40,60,0.88)', gnav: 'rgba(7,16,25,0.90)' },
+    { id: 'violet', name: 'Violet', bg: '#100919', surface: '#1a1128', s2: '#251938', s3: '#32224b', text: '#f5edff', muted: '#a994c4', accent: '#c084fc', border: 'rgba(216,180,254,0.12)', glass: 'rgba(26,17,40,0.84)', g2: 'rgba(37,25,56,0.88)', gnav: 'rgba(16,9,25,0.90)' },
+    { id: 'rose', name: 'Sunset', bg: '#160b10', surface: '#22131a', s2: '#301b25', s3: '#402532', text: '#fff0f3', muted: '#c298a5', accent: '#fb7185', border: 'rgba(253,164,175,0.12)', glass: 'rgba(34,19,26,0.84)', g2: 'rgba(48,27,37,0.88)', gnav: 'rgba(22,11,16,0.90)' },
+    { id: 'amber', name: 'Studio', bg: '#120f09', surface: '#1c170f', s2: '#282115', s3: '#362d1d', text: '#fef7e6', muted: '#bda983', accent: '#f59e0b', border: 'rgba(253,224,71,0.11)', glass: 'rgba(28,23,15,0.84)', g2: 'rgba(40,33,21,0.88)', gnav: 'rgba(18,15,9,0.90)' },
+    { id: 'light', name: 'Light', bg: '#f2f5fa', surface: '#ffffff', s2: '#e9eef6', s3: '#dce3ee', text: '#111827', muted: '#526075', accent: '#16a34a', border: 'rgba(17,24,39,0.10)', glass: 'rgba(255,255,255,0.86)', g2: 'rgba(233,238,246,0.90)', gnav: 'rgba(248,250,252,0.92)' }
+  ];
+
+  const ACCENTS = ['#1db954', '#38bdf8', '#c084fc', '#fb7185', '#f59e0b', '#f97316', '#14b8a6'];
+
+  const FONTS = [
+    { id: 'sans', name: 'Clean Sans', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
+    { id: 'round', name: 'Soft Rounded', stack: 'ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", Quicksand, system-ui, sans-serif' },
+    { id: 'serif', name: 'Editorial Serif', stack: 'Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif' },
+    { id: 'mono', name: 'Retro Mono', stack: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace' }
+  ];
+
+  /* ---------- Built-in offline fallback tracks ---------- */
+  const DEMO_TRACKS = [
+    {
+      id: 'demo-1', title: 'Midnight Jeepney', artist: 'Lo-Fi Demo • Manila Nights',
+      duration: 24, chorusStart: 6, isDemo: true, bpm: 84,
+      notes: [261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 293.66, 349.23],
+      grad: 'linear-gradient(135deg,#1d4ed8,#0f172a)'
+    },
+    {
+      id: 'demo-2', title: 'Coconut Breeze', artist: 'Acoustic Demo • Sunset Loop',
+      duration: 24, chorusStart: 8, isDemo: true, bpm: 102,
+      notes: [329.63, 392.00, 440.00, 523.25, 440.00, 392.00, 329.63, 293.66],
+      grad: 'linear-gradient(135deg,#16a34a,#064e3b)'
+    },
+    {
+      id: 'demo-3', title: 'Neon Alley', artist: 'Synth Demo • Drive Chorus',
+      duration: 24, chorusStart: 6, isDemo: true, bpm: 118,
+      notes: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 261.63, 246.94],
+      grad: 'linear-gradient(135deg,#7c3aed,#1e1b4b)'
+    },
+    {
+      id: 'demo-4', title: 'Rain on Tin Roof', artist: 'Chill Demo • Study Beat',
+      duration: 24, chorusStart: 5, isDemo: true, bpm: 76,
+      notes: [246.94, 293.66, 369.99, 440.00, 369.99, 329.63, 293.66, 246.94],
+      grad: 'linear-gradient(135deg,#0891b2,#082f49)'
+    },
+    {
+      id: 'demo-5', title: 'Sunrise Run', artist: 'Workout Demo • High Energy',
+      duration: 24, chorusStart: 4, isDemo: true, bpm: 128,
+      notes: [349.23, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00],
+      grad: 'linear-gradient(135deg,#ea580c,#431407)'
+    },
+    {
+      id: 'demo-6', title: 'Paper Lanterns', artist: 'Indie Demo • Soft Chorus',
+      duration: 24, chorusStart: 7, isDemo: true, bpm: 92,
+      notes: [293.66, 369.99, 440.00, 554.37, 440.00, 369.99, 329.63, 293.66],
+      grad: 'linear-gradient(135deg,#be185d,#4c0519)'
+    }
+  ];
+
+  const GRADIENTS = [
+    'linear-gradient(135deg,#1db954,#064e3b)',
+    'linear-gradient(135deg,#2563eb,#1e1b4b)',
+    'linear-gradient(135deg,#9333ea,#3b0764)',
+    'linear-gradient(135deg,#ea580c,#431407)',
+    'linear-gradient(135deg,#0891b2,#082f49)',
+    'linear-gradient(135deg,#db2777,#500724)'
+  ];
+
+  /* ---------- App State ---------- */
+  const STORAGE_KEY = 'pockettune_state_v2';
+  const defaultAppearance = {
+    themeId: 'emerald',
+    accent: '',
+    fontId: 'sans',
+    radius: 14,
+    compact: false,
+    bgImage: '',
+    bgBlur: 6,
+    bgDim: 72
+  };
+  const defaultState = {
+    playlists: [
+      { id: 'pl-liked', name: 'Liked Songs', grad: GRADIENTS[0], tracks: [] },
+      { id: 'pl-chill', name: 'Chill Vibes', grad: GRADIENTS[4], tracks: [DEMO_TRACKS[0], DEMO_TRACKS[3]] },
+      { id: 'pl-gym', name: 'Workout', grad: GRADIENTS[3], tracks: [DEMO_TRACKS[4]] }
+    ],
+    targetPlaylistId: 'pl-liked',
+    shuffle: false,
+    repeat: 'off',
+    appearance: Object.assign({}, defaultAppearance)
+  };
+
+  let state = loadState();
+  let searchTracks = [...DEMO_TRACKS];
+  let swipeQueue = [...DEMO_TRACKS];
+  let swipeHistory = [];
+  let queue = [...DEMO_TRACKS];
+  let currentTrack = null;
+  let isPlaying = false;
+  let isSwipeChorusMode = false;
+  let activeTab = 'search';
+  let openPlaylistId = null;
+  let pendingPickTrack = null;
+  let vaultMeta = [];
+  let sleepTimerId = null;
+  let sleepMinutes = 0;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('pockettune_state_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.playlists) && parsed.playlists.length) {
+          return Object.assign({}, defaultState, parsed, {
+            appearance: Object.assign({}, defaultAppearance, parsed.appearance || {})
+          });
+        }
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(defaultState));
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        playlists: state.playlists,
+        targetPlaylistId: state.targetPlaylistId,
+        shuffle: state.shuffle,
+        repeat: state.repeat,
+        appearance: state.appearance
+      }));
+    } catch (e) {
+      // If custom background is large for localStorage quota, notify lightly
+      toast('Saved (tip: smaller photo saves better)');
+    }
+  }
+
+  /* ---------- Apply Appearance ---------- */
+  function hexToRgba(hex, alpha) {
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6) return `rgba(29,185,84,${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function applyAppearance() {
+    const ap = state.appearance;
+    const t = THEMES.find(x => x.id === ap.themeId) || THEMES[0];
+    const f = FONTS.find(x => x.id === ap.fontId) || FONTS[0];
+    const accent = ap.accent || t.accent;
+    const root = document.documentElement.style;
+
+    root.setProperty('--bg', t.bg);
+    root.setProperty('--surface', t.surface);
+    root.setProperty('--surface-2', t.s2);
+    root.setProperty('--surface-3', t.s3);
+    root.setProperty('--text', t.text);
+    root.setProperty('--muted', t.muted);
+    root.setProperty('--accent', accent);
+    root.setProperty('--accent-dim', hexToRgba(accent, 0.18));
+    root.setProperty('--border', t.border);
+    root.setProperty('--glass', t.glass);
+    root.setProperty('--glass-2', t.g2);
+    root.setProperty('--glass-nav', t.gnav);
+    root.setProperty('--font-stack', f.stack);
+    root.setProperty('--radius', `${ap.radius}px`);
+    root.setProperty('--radius-sm', `${Math.max(4, Math.round(ap.radius * 0.72))}px`);
+    root.setProperty('--row-pad', ap.compact ? '5px 7px' : '8px');
+    root.setProperty('--bg-blur', `${ap.bgBlur}px`);
+    root.setProperty('--bg-dim', String(ap.bgDim / 100));
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', t.bg);
+
+    const bgLayer = el('bgLayer');
+    const bgDimmer = el('bgDimmer');
+    if (ap.bgImage) {
+      bgLayer.style.backgroundImage = `url("${ap.bgImage}")`;
+      bgLayer.classList.add('active');
+      bgDimmer.classList.add('active');
+    } else {
+      bgLayer.style.backgroundImage = 'none';
+      bgLayer.classList.remove('active');
+      bgDimmer.classList.remove('active');
+    }
+
+    el('blurVal').textContent = `${ap.bgBlur}px`;
+    el('dimVal').textContent = `${ap.bgDim}%`;
+    el('bgBlurSlider').value = String(ap.bgBlur);
+    el('bgDimSlider').value = String(ap.bgDim);
+    el('compactToggle').textContent = ap.compact ? 'Compact: On' : 'Compact: Off';
+    el('compactToggle').classList.toggle('active', !!ap.compact);
+    renderCustomizeControls();
+  }
+
+  function renderCustomizeControls() {
+    const ap = state.appearance;
+    el('themeGrid').innerHTML = THEMES.map(t => `
+      <button type="button" class="theme-swatch ${t.id === ap.themeId ? 'active' : ''}" data-theme-id="${t.id}">
+        <span class="swatch-dot" style="background:linear-gradient(135deg,${t.bg} 45%,${t.accent} 55%);"></span>
+        <span>${t.name}</span>
+      </button>
+    `).join('');
+
+    const curTheme = THEMES.find(x => x.id === ap.themeId) || THEMES[0];
+    const activeAccent = ap.accent || curTheme.accent;
+    el('accentRow').innerHTML = ACCENTS.map(c => `
+      <button type="button" class="accent-dot ${c === activeAccent ? 'active' : ''}" data-accent="${c}" style="background:${c};" aria-label="Accent ${c}"></button>
+    `).join('');
+
+    el('fontGrid').innerHTML = FONTS.map(f => `
+      <button type="button" class="choice-btn ${f.id === ap.fontId ? 'active' : ''}" data-font-id="${f.id}" style="font-family:${f.stack};">${f.name}</button>
+    `).join('');
+
+    document.querySelectorAll('#cornerRow [data-radius]').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.radius) === Number(ap.radius));
+    });
+  }
+
+  /* ---------- Isolated App Vault (IndexedDB) ---------- */
+  const DB_NAME = 'PocketTuneVault';
+  const DB_STORE = 'tracks';
+  let dbPromise = null;
+
+  function openVaultDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      try {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            db.createObjectStore(DB_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (err) { reject(err); }
+    });
+    return dbPromise;
+  }
+
+  async function refreshVaultMeta() {
+    try {
+      const db = await openVaultDB();
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const all = await new Promise((res, rej) => {
+        const r = tx.objectStore(DB_STORE).getAll();
+        r.onsuccess = () => res(r.result || []);
+        r.onerror = () => rej(r.error);
+      });
+      vaultMeta = all.map(item => ({
+        id: item.id,
+        title: item.title,
+        artist: item.artist,
+        artwork: item.artwork || '',
+        grad: item.grad || GRADIENTS[0],
+        duration: item.duration || 30,
+        size: item.size || (item.blob ? item.blob.size : 0),
+        isDemo: !!item.isDemo,
+        notes: item.notes,
+        bpm: item.bpm,
+        chorusStart: item.chorusStart || 0,
+        previewUrl: item.previewUrl || ''
+      }));
+      renderVault();
+      renderSearchResults();
+    } catch (e) {
+      vaultMeta = [];
+    }
+  }
+
+  async function getVaultBlobUrl(id) {
+    try {
+      const db = await openVaultDB();
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const rec = await new Promise((res, rej) => {
+        const r = tx.objectStore(DB_STORE).get(id);
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      if (rec && rec.blob) return URL.createObjectURL(rec.blob);
+    } catch (e) {}
+    return null;
+  }
+
+  function synthDemoWavBlob(track) {
+    const sampleRate = 22050;
+    const secs = 8;
+    const numSamples = sampleRate * secs;
+    const buf = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buf);
+    const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF'); view.setUint32(4, 36 + numSamples * 2, true); writeStr(8, 'WAVE');
+    writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    writeStr(36, 'data'); view.setUint32(40, numSamples * 2, true);
+    const notes = track.notes || [261.63, 329.63, 392.00, 440.00];
+    const step = (60 / (track.bpm || 100));
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / sampleRate;
+      const nIdx = Math.floor(t / step) % notes.length;
+      const localT = t % step;
+      const env = Math.min(1, localT * 20) * Math.exp(-localT * 3.5);
+      const val = Math.sin(2 * Math.PI * notes[nIdx] * t) * 0.45 * env +
+                  Math.sin(2 * Math.PI * (notes[nIdx] / 2) * t) * 0.25 * env;
+      view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, val)) * 32767, true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  /* ---------- Non-Canceling Download Queue ---------- */
+  let downloadQueue = [];
+  let isProcessingQueue = false;
+
+  function renderDownloadQueue() {
+    const sec = el('dlQueueSection');
+    const list = el('dlQueueList');
+    const meta = el('dlQueueMeta');
+    const navBadge = el('vaultNavBadge');
+    const pending = downloadQueue.filter(item => item.status === 'queued' || item.status === 'downloading');
+
+    if (pending.length) {
+      navBadge.textContent = String(pending.length);
+      navBadge.classList.add('show');
+    } else {
+      navBadge.classList.remove('show');
+    }
+
+    if (!downloadQueue.length) {
+      sec.style.display = 'none';
+      return;
+    }
+    sec.style.display = 'flex';
+    meta.textContent = `${pending.length} active/queued`;
+    list.innerHTML = downloadQueue.map(item => `
+      <div class="q-item">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.track.title)}</div>
+          <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.track.artist)}</div>
+        </div>
+        <span class="q-status ${item.status === 'downloading' ? 'active' : item.status === 'failed' ? 'failed' : ''}">${item.status === 'downloading' ? 'Downloading…' : item.status === 'queued' ? 'Queued' : item.status === 'failed' ? 'Failed' : 'Done'}</span>
+      </div>
+    `).join('');
+  }
+
+  async function processDownloadQueue() {
+    if (isProcessingQueue) return;
+    isProcessingQueue = true;
+    try {
+      while (true) {
+        const next = downloadQueue.find(item => item.status === 'queued');
+        if (!next) break;
+        next.status = 'downloading';
+        renderDownloadQueue();
+        try {
+          let blob = null;
+          if (next.track.isDemo) blob = synthDemoWavBlob(next.track);
+          else if (next.track.previewUrl) {
+            const res = await fetch(next.track.previewUrl);
+            if (!res.ok) throw new Error('Download failed');
+            blob = await res.blob();
+          } else throw new Error('No source');
+
+          const db = await openVaultDB();
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put({
+            id: next.track.id,
+            title: next.track.title,
+            artist: next.track.artist,
+            artwork: next.track.artwork || '',
+            grad: next.track.grad || GRADIENTS[0],
+            duration: next.track.duration || 30,
+            size: blob.size,
+            blob,
+            isDemo: !!next.track.isDemo,
+            notes: next.track.notes || null,
+            bpm: next.track.bpm || 100,
+            chorusStart: next.track.chorusStart || 0,
+            previewUrl: next.track.previewUrl || ''
+          });
+          await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+          next.status = 'done';
+          await refreshVaultMeta();
+          toast(`Saved "${next.track.title}" to Vault`);
+        } catch (err) {
+          next.status = 'failed';
+          toast(`Failed "${next.track.title}" — check connection`);
+        }
+        renderDownloadQueue();
+      }
+    } finally {
+      isProcessingQueue = false;
+      // Clear completed items after a short delay while keeping failures briefly visible
+      setTimeout(() => {
+        downloadQueue = downloadQueue.filter(i => i.status !== 'done');
+        renderDownloadQueue();
+      }, 2200);
+    }
+  }
+
+  function saveTrackToVault(track) {
+    if (!track) return;
+    if (vaultMeta.some(v => v.id === track.id)) return toast('Already saved in App Vault');
+    if (downloadQueue.some(q => q.track.id === track.id && (q.status === 'queued' || q.status === 'downloading'))) {
+      return toast('Already in download queue');
+    }
+    downloadQueue.push({ track, status: 'queued' });
+    renderDownloadQueue();
+    const pos = downloadQueue.filter(q => q.status === 'queued' || q.status === 'downloading').length;
+    toast(pos > 1 ? `Queued (#${pos}): "${track.title}"` : `Downloading "${track.title}"…`);
+    processDownloadQueue();
+  }
+
+  async function importLocalAudioFiles(fileList) {
+    if (!fileList || !fileList.length) return;
+    let count = 0;
+    try {
+      const db = await openVaultDB();
+      for (const file of fileList) {
+        const title = file.name.replace(/\.[^.]+$/, '') || 'Imported Track';
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put({
+          id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          title,
+          artist: (file.type && file.type.startsWith('video/')) ? 'Offline Video • App Vault' : 'Offline Audio • App Vault',
+          artwork: '',
+          grad: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+          duration: 0,
+          size: file.size,
+          blob: file,
+          isDemo: false,
+          chorusStart: 0,
+          previewUrl: ''
+        });
+        await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+        count++;
+      }
+      await refreshVaultMeta();
+      toast(`Imported ${count} file${count === 1 ? '' : 's'} into App Vault`);
+    } catch (e) {
+      toast('Could not import file into Vault');
+    }
+  }
+
+  async function deleteFromVault(id) {
+    try {
+      const db = await openVaultDB();
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).delete(id);
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+      await refreshVaultMeta();
+      toast('Removed from App Vault');
+    } catch (e) {}
+  }
+
+  async function clearVault() {
+    try {
+      const db = await openVaultDB();
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).clear();
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+      await refreshVaultMeta();
+      toast('App Vault cleared');
+    } catch (e) {}
+  }
+
+  async function exportTrackFile(track) {
+    if (!track) return;
+    try {
+      let blob = null;
+      let ext = 'm4a';
+      if (track.isDemo) { blob = synthDemoWavBlob(track); ext = 'wav'; }
+      else if (track.previewUrl) {
+        const res = await fetch(track.previewUrl);
+        blob = await res.blob();
+      }
+      if (!blob) return toast('No audio file to export');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${track.title.replace(/[^a-z0-9]/gi, '_')}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast('Exported file to device');
+    } catch (e) {
+      toast('Export blocked while offline');
+    }
+  }
+
+  /* ---------- Audio Engine ---------- */
+  const audioEl = new Audio();
+  audioEl.preload = 'none';
+  let activeObjectUrl = null;
+  let audioCtx = null;
+  let demoTimer = null;
+  let demoElapsed = 0;
+  let demoNoteIdx = 0;
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function stopDemoLoop() {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  }
+
+  function playSynthNote(freq, durSec) {
+    try {
+      ensureAudioCtx();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durSec + 0.02);
+    } catch (e) {}
+  }
+
+  function startDemoLoop(track, startAtSec = 0) {
+    stopDemoLoop();
+    audioEl.pause();
+    demoElapsed = startAtSec;
+    demoNoteIdx = 0;
+    const stepMs = Math.round((60 / (track.bpm || 96)) * 1000);
+    const notes = track.notes || [261.63, 329.63, 392.00, 440.00];
+    playSynthNote(notes[0], stepMs / 1000 * 0.9);
+    demoNoteIdx = 1;
+    demoTimer = setInterval(() => {
+      if (!isPlaying) return;
+      demoElapsed += stepMs / 1000;
+      const dur = track.duration || 24;
+      if (demoElapsed >= dur) {
+        if (isSwipeChorusMode || state.repeat === 'one') demoElapsed = isSwipeChorusMode ? (track.chorusStart || 0) : 0;
+        else { handleTrackEnded(); return; }
+      }
+      playSynthNote(notes[demoNoteIdx % notes.length], stepMs / 1000 * 0.9);
+      demoNoteIdx++;
+      updateProgressUI(demoElapsed, dur);
+    }, stepMs);
+  }
+
+  async function playTrack(track, opts = {}) {
+    if (!track) return;
+    currentTrack = track;
+    isSwipeChorusMode = !!opts.chorusMode;
+    isPlaying = true;
+    stopDemoLoop();
+
+    if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
+
+    const vaultUrl = await getVaultBlobUrl(track.id);
+    if (vaultUrl) {
+      activeObjectUrl = vaultUrl;
+      audioEl.src = vaultUrl;
+      audioEl.currentTime = isSwipeChorusMode ? (track.chorusStart || 0) : 0;
+      audioEl.play().catch(() => {});
+      updateBadge('Vault Offline', false);
+    } else if (track.isDemo || !track.previewUrl) {
+      startDemoLoop(track, isSwipeChorusMode ? (track.chorusStart || 6) : 0);
+      updateBadge('Offline Synth', false);
+    } else {
+      audioEl.src = track.previewUrl;
+      audioEl.currentTime = 0;
+      audioEl.play().catch(() => {
+        startDemoLoop(Object.assign({}, track, { notes: DEMO_TRACKS[0].notes, bpm: 100 }), 0);
+      });
+      updateBadge(navigator.onLine ? 'Online Preview' : 'Offline Mode', !navigator.onLine);
+    }
+    updatePlayerUI();
+    renderSearchResults();
+  }
+
+  function togglePlay() {
+    if (!currentTrack) { if (queue.length) playTrack(queue[0]); return; }
+    if (isPlaying) {
+      isPlaying = false;
+      audioEl.pause();
+      stopDemoLoop();
+    } else {
+      isPlaying = true;
+      if (currentTrack.isDemo && !activeObjectUrl) startDemoLoop(currentTrack, demoElapsed);
+      else audioEl.play().catch(() => {});
+    }
+    updatePlayerUI();
+  }
+
+  function handleTrackEnded() {
+    if (isSwipeChorusMode && currentTrack) { playTrack(currentTrack, { chorusMode: true }); return; }
+    if (state.repeat === 'one' && currentTrack) { playTrack(currentTrack); return; }
+    nextTrack();
+  }
+
+  function nextTrack() {
+    if (!queue.length) return;
+    if (state.shuffle && queue.length > 1) { playTrack(queue[Math.floor(Math.random() * queue.length)]); return; }
+    const curIdx = currentTrack ? queue.findIndex(t => t.id === currentTrack.id) : -1;
+    const nextIdx = curIdx + 1;
+    if (nextIdx >= queue.length) {
+      if (state.repeat === 'all') playTrack(queue[0]);
+      else { isPlaying = false; audioEl.pause(); stopDemoLoop(); updatePlayerUI(); }
+    } else playTrack(queue[nextIdx]);
+  }
+
+  function prevTrack() {
+    if (!queue.length) return;
+    const curIdx = currentTrack ? queue.findIndex(t => t.id === currentTrack.id) : 0;
+    playTrack(queue[curIdx > 0 ? curIdx - 1 : queue.length - 1]);
+  }
+
+  audioEl.addEventListener('timeupdate', () => {
+    if (!isPlaying) return;
+    updateProgressUI(audioEl.currentTime, audioEl.duration || 30);
+  });
+  audioEl.addEventListener('ended', handleTrackEnded);
+
+  function fmtTime(s) {
+    if (!isFinite(s) || s < 0) return '0:00';
+    return `${Math.floor(s / 60)}:${Math.floor(s % 60) < 10 ? '0' : ''}${Math.floor(s % 60)}`;
+  }
+
+  function updateProgressUI(cur, dur) {
+    const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+    el('miniProgress').style.width = `${pct}%`;
+    el('swipeProgressBar').style.width = `${pct}%`;
+    const sb = el('seekBar');
+    if (document.activeElement !== sb) sb.value = String(Math.round(pct));
+    el('curTime').textContent = fmtTime(cur);
+    el('durTime').textContent = fmtTime(dur);
+  }
+
+  /* ---------- Search (Online API + Instant Offline Vault/Demo Fallback) ---------- */
+  async function searchMusic(query) {
+    const q = (query || '').trim();
+    if (!q) return;
+    el('searchHeading').textContent = `Searching "${q}"...`;
+
+    const localCombined = [...vaultMeta, ...DEMO_TRACKS];
+    const localMatches = localCombined.filter(t =>
+      t.title.toLowerCase().includes(q.toLowerCase()) ||
+      t.artist.toLowerCase().includes(q.toLowerCase())
+    );
+
+    if (!navigator.onLine) {
+      searchTracks = localMatches.length ? localMatches : localCombined;
+      queue = [...searchTracks];
+      el('searchHeading').textContent = `Offline Search (${searchTracks.length} ready)`;
+      renderSearchResults();
+      updateBadge('Offline Ready', true);
+      return;
+    }
+
+    try {
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=25`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Network error');
+      const data = await res.json();
+      const items = (data.results || []).filter(r => r.previewUrl).map((r, i) => ({
+        id: `it-${r.trackId}`,
+        title: r.trackName || 'Unknown Track',
+        artist: r.artistName || 'Unknown Artist',
+        artwork: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : '',
+        previewUrl: r.previewUrl,
+        duration: 30,
+        chorusStart: 0,
+        isDemo: false,
+        grad: GRADIENTS[i % GRADIENTS.length]
+      }));
+      if (items.length) {
+        searchTracks = items;
+        queue = [...items];
+        el('searchHeading').textContent = `${items.length} results for "${q}"`;
+        renderSearchResults();
+        updateBadge('Online API', false);
+        return;
+      }
+      throw new Error('No results');
+    } catch (e) {
+      searchTracks = localMatches.length ? localMatches : localCombined;
+      queue = [...searchTracks];
+      el('searchHeading').textContent = `Offline Library (${searchTracks.length} ready)`;
+      renderSearchResults();
+      updateBadge('Offline Ready', true);
+    }
+  }
+
+  /* ---------- Voice Search ---------- */
+  function startVoiceSearch() {
+    if (!navigator.onLine) { toast('Offline: type to search saved & demo songs'); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast('Voice search not supported in this browser'); return; }
+    const btn = el('voiceSearchBtn');
+    const rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    btn.classList.add('listening');
+    toast('Listening... say a song or artist');
+    rec.onresult = ev => {
+      const text = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      if (text) { el('searchInput').value = text; searchMusic(text); toast(`Heard: "${text}"`); }
+    };
+    rec.onerror = () => toast('Could not hear clearly — try again');
+    rec.onend = () => btn.classList.remove('listening');
+    try { rec.start(); } catch (e) { btn.classList.remove('listening'); }
+  }
+
+  /* ---------- Helpers ---------- */
+  const el = id => document.getElementById(id);
+
+  function toast(msg) {
+    const t = el('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(() => t.classList.remove('show'), 2300);
+  }
+
+  function updateBadge(txt, isOffline) {
+    const b = el('modeBadge');
+    b.textContent = txt;
+    b.classList.toggle('offline', !!isOffline);
+    b.classList.toggle('live', !isOffline);
+  }
+
+  function syncOnlineStatus() {
+    if (!navigator.onLine) updateBadge('Offline Ready', true);
+    else updateBadge('Online Ready', false);
+  }
+  window.addEventListener('online', () => { syncOnlineStatus(); toast('Back online — internet search ready'); });
+  window.addEventListener('offline', () => { syncOnlineStatus(); toast('Offline mode — Vault & demo tracks ready'); });
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  }
+
+  function renderCoverInner(track) {
+    if (track && track.artwork) return `<img src="${escapeHtml(track.artwork)}" alt="">`;
+    return escapeHtml(track && track.title ? track.title.charAt(0).toUpperCase() : '♪');
+  }
+
+  function getPlaySvg(playing) {
+    return playing
+      ? '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>'
+      : '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
+  }
+
+  function updatePlayerUI() {
+    el('miniPlayIcon').innerHTML = getPlaySvg(isPlaying);
+    el('fullPlayIcon').innerHTML = getPlaySvg(isPlaying);
+    el('swipePlayIcon').innerHTML = getPlaySvg(isPlaying);
+    el('swipeEq').classList.toggle('on', isPlaying);
+    el('shuffleBtn').classList.toggle('active', state.shuffle);
+    el('fullShuffleBtn').style.color = state.shuffle ? 'var(--accent)' : 'var(--muted)';
+    const repActive = state.repeat !== 'off';
+    el('repeatBtn').classList.toggle('active', repActive);
+    el('repeatBtn').title = `Repeat: ${state.repeat}`;
+    el('fullRepeatBtn').style.color = repActive ? 'var(--accent)' : 'var(--muted)';
+
+    if (!currentTrack) return;
+    el('miniTitle').textContent = currentTrack.title;
+    el('miniArtist').textContent = currentTrack.artist;
+    el('fullTitle').textContent = currentTrack.title;
+    el('fullArtist').textContent = currentTrack.artist;
+    el('miniCover').style.background = currentTrack.grad || GRADIENTS[0];
+    el('miniCover').innerHTML = renderCoverInner(currentTrack);
+    el('fullCover').style.background = currentTrack.grad || GRADIENTS[0];
+    el('fullCover').innerHTML = renderCoverInner(currentTrack);
+    const saved = vaultMeta.some(v => v.id === currentTrack.id);
+    el('fullSaveVaultBtn').textContent = saved ? 'Saved in Vault ✓' : 'Save to App Vault';
+    el('playerSourceBadge').textContent = saved ? 'App Vault (Offline)' : currentTrack.isDemo ? 'Offline Synth Chorus' : 'Internet Chorus Preview';
+  }
+
+  function renderSearchResults() {
+    const box = el('searchResults');
+    if (!searchTracks.length) {
+      box.innerHTML = '<div class="empty">No tracks found. Try another search or import local audio in Vault.</div>';
+      return;
+    }
+    box.innerHTML = searchTracks.map(t => {
+      const playing = currentTrack && currentTrack.id === t.id && isPlaying;
+      const saved = vaultMeta.some(v => v.id === t.id);
+      return `
+        <div class="track-row ${playing ? 'playing' : ''}" data-play-id="${escapeHtml(t.id)}">
+          <div class="cover" style="background:${t.grad || GRADIENTS[0]}">${renderCoverInner(t)}</div>
+          <div class="track-meta">
+            <div class="track-title">${escapeHtml(t.title)}</div>
+            <div class="track-sub">${escapeHtml(t.artist)}${saved ? ' • Offline Vault' : ''}</div>
+          </div>
+          <div class="track-actions">
+            <button type="button" class="row-btn" data-add-id="${escapeHtml(t.id)}" title="Add to playlist" aria-label="Add to playlist">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            </button>
+            <button type="button" class="row-btn ${saved ? 'saved' : ''}" data-save-id="${escapeHtml(t.id)}" title="${saved ? 'Saved in App Vault' : 'Save offline to App Vault'}" aria-label="Save to App Vault">
+              ${saved
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>'
+              }
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  /* ---------- Vibe Matching Engine for Swipe Mode ---------- */
+  const VIBE_MAP = [
+    { keys: ['chill', 'lofi', 'lo-fi', 'study', 'relax', 'calm', 'sleep', 'night', 'rain', 'soft', 'midnight'], query: 'lofi chill', label: 'Chill & Lo-Fi', bpmTarget: 82 },
+    { keys: ['gym', 'workout', 'run', 'cardio', 'energy', 'hype', 'pump', 'fitness', 'edm', 'drive', 'sunrise'], query: 'workout upbeat edm', label: 'High Energy & Workout', bpmTarget: 126 },
+    { keys: ['opm', 'pinoy', 'tagalog', 'manila', 'harana', 'hugot'], query: 'OPM hits', label: 'OPM & Pinoy', bpmTarget: 96 },
+    { keys: ['acoustic', 'indie', 'folk', 'guitar', 'sunset', 'coffee', 'breeze', 'lantern'], query: 'acoustic indie chill', label: 'Acoustic & Indie', bpmTarget: 98 },
+    { keys: ['hip', 'rap', 'trap', 'bars', 'street', 'drill'], query: 'hip hop rap', label: 'Hip-Hop & Rap', bpmTarget: 94 },
+    { keys: ['pop', 'party', 'dance', 'happy', 'summer', 'liked', 'hits', 'fav'], query: 'pop hits', label: 'Pop & Upbeat', bpmTarget: 112 },
+    { keys: ['sad', 'broken', 'cry', 'miss', 'heartbreak', 'alone'], query: 'sad acoustic ballad', label: 'Emotional & Ballad', bpmTarget: 76 },
+    { keys: ['synth', 'retro', 'neon', 'vapor', 'cyber', '80s'], query: 'synthwave retro', label: 'Synth & Retro', bpmTarget: 116 }
+  ];
+
+  function inferPlaylistVibe(pl) {
+    if (!pl) return { query: 'popular music', label: 'Mixed Hits', bpmTarget: 100, artistSeed: '' };
+    const textBlob = [
+      pl.name || '',
+      ...(pl.tracks || []).map(t => `${t.title || ''} ${t.artist || ''}`)
+    ].join(' ').toLowerCase();
+
+    let best = null;
+    let bestScore = 0;
+    for (const v of VIBE_MAP) {
+      let score = 0;
+      for (const k of v.keys) {
+        if (textBlob.includes(k)) score += (pl.name || '').toLowerCase().includes(k) ? 3 : 1;
+      }
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+
+    // Average BPM from demo tracks in the playlist if available
+    const bpms = (pl.tracks || []).map(t => t.bpm).filter(Boolean);
+    const avgBpm = bpms.length ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : (best ? best.bpmTarget : 100);
+
+    // Pick a real artist seed from the playlist when present (non-demo tracks)
+    const realTrack = (pl.tracks || []).find(t => !t.isDemo && t.artist && !t.artist.includes('•'));
+    const artistSeed = realTrack ? realTrack.artist.split(',')[0].trim() : '';
+
+    if (artistSeed && Math.random() < 0.55) {
+      return { query: artistSeed, label: `Like ${artistSeed}`, bpmTarget: avgBpm, artistSeed };
+    }
+    if (best) {
+      return { query: best.query, label: `${best.label}`, bpmTarget: avgBpm, artistSeed };
+    }
+    return { query: pl.name || 'pop hits', label: pl.name || 'Playlist Vibe', bpmTarget: avgBpm, artistSeed };
+  }
+
+  function scoreOfflineTrackForVibe(track, vibe, existingIds) {
+    let score = existingIds.has(track.id) ? -50 : 10;
+    const tText = `${track.title || ''} ${track.artist || ''}`.toLowerCase();
+    for (const token of (vibe.query || '').toLowerCase().split(/\s+/)) {
+      if (token.length > 2 && tText.includes(token)) score += 6;
+    }
+    if (track.bpm && vibe.bpmTarget) {
+      const diff = Math.abs(track.bpm - vibe.bpmTarget);
+      score += Math.max(0, 12 - diff / 4);
+    }
+    return score + Math.random() * 2.5;
+  }
+
+  let swipeVibeReqId = 0;
+  async function loadSwipeVibeQueue(autoPlay = false) {
+    const reqId = ++swipeVibeReqId;
+    const pl = state.playlists.find(p => p.id === state.targetPlaylistId) || state.playlists[0];
+    const existingIds = new Set((pl && pl.tracks ? pl.tracks : []).map(t => t.id));
+    const vibe = inferPlaylistVibe(pl);
+    const badge = el('swipeVibeBadge');
+    if (badge) badge.textContent = `Matching: ${vibe.label}…`;
+
+    // Build instant offline fallback queue scored by vibe & BPM
+    const offlinePool = [...vaultMeta, ...DEMO_TRACKS];
+    const sortedOffline = offlinePool
+      .slice()
+      .sort((a, b) => scoreOfflineTrackForVibe(b, vibe, existingIds) - scoreOfflineTrackForVibe(a, vibe, existingIds));
+
+    if (!navigator.onLine) {
+      swipeQueue = sortedOffline.filter(t => !existingIds.has(t.id));
+      if (!swipeQueue.length) swipeQueue = sortedOffline;
+      if (badge) badge.textContent = `Offline vibe: ${vibe.label}`;
+      renderSwipeCard(autoPlay);
+      return;
+    }
+
+    try {
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(vibe.query)}&media=music&entity=song&limit=25`;
+      const res = await fetch(url);
+      if (reqId !== swipeVibeReqId) return;
+      if (!res.ok) throw new Error('Network error');
+      const data = await res.json();
+      let items = (data.results || []).filter(r => r.previewUrl).map((r, i) => ({
+        id: `it-${r.trackId}`,
+        title: r.trackName || 'Unknown Track',
+        artist: r.artistName || 'Unknown Artist',
+        artwork: r.artworkUrl100 ? r.artworkUrl100.replace('100x100bb', '300x300bb') : '',
+        previewUrl: r.previewUrl,
+        duration: 30,
+        chorusStart: 0,
+        isDemo: false,
+        grad: GRADIENTS[i % GRADIENTS.length]
+      })).filter(t => !existingIds.has(t.id));
+
+      if (items.length) {
+        // Gentle shuffle so refreshing gives fresh matches
+        items = items.sort(() => Math.random() - 0.5);
+        swipeQueue = items;
+        if (badge) badge.textContent = `Vibe: ${vibe.label}`;
+        renderSwipeCard(autoPlay);
+        return;
+      }
+      throw new Error('Empty API result');
+    } catch (e) {
+      if (reqId !== swipeVibeReqId) return;
+      swipeQueue = sortedOffline.filter(t => !existingIds.has(t.id));
+      if (!swipeQueue.length) swipeQueue = sortedOffline;
+      if (badge) badge.textContent = `Vibe: ${vibe.label} (Offline)`;
+      renderSwipeCard(autoPlay);
+    }
+  }
+
+  /* ---------- Swipe Mode ---------- */
+  function renderPlaylistSelector() {
+    el('swipePlaylistSelect').innerHTML = state.playlists.map(p =>
+      `<option value="${escapeHtml(p.id)}" ${p.id === state.targetPlaylistId ? 'selected' : ''}>${escapeHtml(p.name)} (${p.tracks.length})</option>`
+    ).join('');
+  }
+
+  function renderSwipeCard(autoPlayChorus = false) {
+    renderPlaylistSelector();
+    const card = el('swipeCard');
+    card.style.transform = 'translateX(0px) rotate(0deg)';
+    card.style.opacity = '1';
+    el('stampKeep').style.opacity = '0';
+    el('stampSkip').style.opacity = '0';
+
+    const top = swipeQueue[0];
+    el('swipeCounter').textContent = `${swipeQueue.length} track${swipeQueue.length === 1 ? '' : 's'} left in queue`;
+    if (!top) {
+      el('swipeArt').style.background = 'var(--surface-2)';
+      el('swipeInitial').innerHTML = '✓';
+      el('swipeTitle').textContent = 'Queue complete!';
+      el('swipeArtist').textContent = 'Search more songs or tap Undo to revisit';
+      el('chorusLabel').textContent = 'Done';
+      el('swipeProgressBar').style.width = '0%';
+      return;
+    }
+    el('swipeArt').style.background = top.grad || GRADIENTS[0];
+    el('swipeInitial').innerHTML = top.artwork ? `<img src="${escapeHtml(top.artwork)}" alt="">` : escapeHtml(top.title.charAt(0).toUpperCase());
+    el('swipeTitle').textContent = top.title;
+    el('swipeArtist').textContent = top.artist;
+    el('chorusLabel').textContent = top.isDemo ? 'Chorus Loop' : 'Most Listened Clip';
+    if (autoPlayChorus) playTrack(top, { chorusMode: true });
+  }
+
+  function commitSwipe(keep) {
+    const top = swipeQueue.shift();
+    if (!top) return;
+    const targetPl = state.playlists.find(p => p.id === state.targetPlaylistId) || state.playlists[0];
+    if (keep && targetPl) {
+      if (!targetPl.tracks.some(t => t.id === top.id)) { targetPl.tracks.push(top); saveState(); }
+      toast(`Added to "${targetPl.name}"`);
+    } else toast('Skipped');
+
+    swipeHistory.push({ track: top, kept: keep, playlistId: targetPl ? targetPl.id : null });
+    const card = el('swipeCard');
+    card.style.transform = `translateX(${keep ? 360 : -360}px) rotate(${keep ? 18 : -18}deg)`;
+    card.style.opacity = '0';
+    setTimeout(() => { renderSwipeCard(activeTab === 'swipe'); renderPlaylists(); }, 180);
+  }
+
+  function undoSwipe() {
+    const last = swipeHistory.pop();
+    if (!last) return toast('Nothing to undo');
+    if (last.kept && last.playlistId) {
+      const pl = state.playlists.find(p => p.id === last.playlistId);
+      if (pl) { pl.tracks = pl.tracks.filter(t => t.id !== last.track.id); saveState(); }
+    }
+    swipeQueue.unshift(last.track);
+    renderSwipeCard(activeTab === 'swipe');
+    renderPlaylists();
+    toast(`Restored "${last.track.title}"`);
+  }
+
+  (function initSwipeDrag() {
+    const card = el('swipeCard');
+    let startX = 0, dx = 0, dragging = false;
+    card.addEventListener('pointerdown', e => {
+      if (!swipeQueue.length) return;
+      dragging = true; startX = e.clientX; dx = 0;
+      card.classList.add('dragging'); card.setPointerCapture(e.pointerId);
+    });
+    card.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      dx = e.clientX - startX;
+      card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
+      const s = Math.min(1, Math.abs(dx) / 90);
+      el('stampKeep').style.opacity = dx > 12 ? String(s) : '0';
+      el('stampSkip').style.opacity = dx < -12 ? String(s) : '0';
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false; card.classList.remove('dragging');
+      if (dx > 85) commitSwipe(true);
+      else if (dx < -85) commitSwipe(false);
+      else {
+        card.style.transform = 'translateX(0px) rotate(0deg)';
+        el('stampKeep').style.opacity = '0'; el('stampSkip').style.opacity = '0';
+      }
+    };
+    card.addEventListener('pointerup', endDrag);
+    card.addEventListener('pointercancel', endDrag);
+  })();
+
+  /* ---------- Playlists & Vault Renders ---------- */
+  function renderPlaylists() {
+    renderPlaylistSelector();
+    el('playlistGrid').innerHTML = state.playlists.map(p => `
+      <div class="pl-card" data-open-pl="${escapeHtml(p.id)}">
+        <div class="pl-icon" style="background:${p.grad || GRADIENTS[0]}">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+        <div class="pl-info">
+          <div class="pl-name">${escapeHtml(p.name)}</div>
+          <div class="pl-count">${p.tracks.length} song${p.tracks.length === 1 ? '' : 's'}</div>
+        </div>
+        <button type="button" class="btn-secondary" data-play-pl="${escapeHtml(p.id)}">Play</button>
+      </div>
+    `).join('');
+
+    const detail = el('playlistDetail');
+    const activePl = state.playlists.find(p => p.id === openPlaylistId);
+    if (!activePl) { detail.style.display = 'none'; return; }
+    detail.style.display = 'flex';
+    detail.innerHTML = `
+      <div class="section-head">
+        <span class="section-title">${escapeHtml(activePl.name)} (${activePl.tracks.length})</span>
+        <div class="inline-row">
+          <button type="button" class="text-btn" id="swipeIntoThisPl">Swipe here →</button>
+          ${activePl.id !== 'pl-liked' ? `<button type="button" class="text-btn" style="color:var(--danger);" data-del-pl="${escapeHtml(activePl.id)}">Delete</button>` : ''}
+        </div>
+      </div>
+      ${activePl.tracks.length ? activePl.tracks.map(t => `
+        <div class="track-row" data-pl-play="${escapeHtml(t.id)}">
+          <div class="cover" style="background:${t.grad || GRADIENTS[0]}">${renderCoverInner(t)}</div>
+          <div class="track-meta">
+            <div class="track-title">${escapeHtml(t.title)}</div>
+            <div class="track-sub">${escapeHtml(t.artist)}</div>
+          </div>
+          <button type="button" class="row-btn del" data-rm-pl-track="${escapeHtml(t.id)}" aria-label="Remove">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      `).join('') : '<div class="empty">Empty playlist. Swipe right or tap + on any song.</div>'}
+    `;
+  }
+
+  function renderVault() {
+    const totalBytes = vaultMeta.reduce((acc, v) => acc + (v.size || 0), 0);
+    el('vaultSizeBadge').textContent = totalBytes >= 1048576 ? `${(totalBytes / 1048576).toFixed(2)} MB` : `${Math.round(totalBytes / 1024)} KB`;
+    el('vaultCountLabel').textContent = `${vaultMeta.length} song${vaultMeta.length === 1 ? '' : 's'}`;
+    if (!vaultMeta.length) {
+      el('vaultList').innerHTML = '<div class="empty">Your private App Vault is empty. Download songs or tap <strong>+ Import Audio</strong> to add MP3/M4A/WAV files for 100% offline playback.</div>';
+      return;
+    }
+    el('vaultList').innerHTML = vaultMeta.map(t => `
+      <div class="track-row" data-vault-play="${escapeHtml(t.id)}">
+        <div class="cover" style="background:${t.grad || GRADIENTS[0]}">${renderCoverInner(t)}</div>
+        <div class="track-meta">
+          <div class="track-title">${escapeHtml(t.title)}</div>
+          <div class="track-sub">${escapeHtml(t.artist)} • ${Math.round((t.size || 0) / 1024)} KB</div>
+        </div>
+        <button type="button" class="row-btn del" data-vault-del="${escapeHtml(t.id)}" aria-label="Delete from Vault">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path></svg>
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    el(`view-${tab}`).classList.add('active');
+    if (tab === 'swipe') loadSwipeVibeQueue(true);
+    else if (tab === 'playlists') renderPlaylists();
+    else if (tab === 'vault') refreshVaultMeta();
+  }
+
+  function openPickPlaylist(track) {
+    pendingPickTrack = track;
+    el('pickPlaylistList').innerHTML = state.playlists.map(p => `
+      <div class="pl-card" data-pick-pl="${escapeHtml(p.id)}">
+        <div class="pl-icon" style="width:40px;height:40px;background:${p.grad || GRADIENTS[0]}">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+        <div class="pl-info"><div class="pl-name">${escapeHtml(p.name)}</div><div class="pl-count">${p.tracks.length} songs</div></div>
+      </div>
+    `).join('');
+    el('pickPlaylistModal').classList.add('open');
+  }
+
+  /* ---------- Event Wiring ---------- */
+  document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  el('searchForm').addEventListener('submit', e => { e.preventDefault(); searchMusic(el('searchInput').value); });
+  el('voiceSearchBtn').addEventListener('click', startVoiceSearch);
+
+  el('moodChips').addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    document.querySelectorAll('#moodChips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    el('searchInput').value = chip.dataset.q;
+    searchMusic(chip.dataset.q);
+  });
+
+  el('loadSwipeFromSearch').addEventListener('click', () => { swipeQueue = [...searchTracks]; switchTab('swipe'); });
+
+  el('searchResults').addEventListener('click', e => {
+    const saveBtn = e.target.closest('[data-save-id]');
+    if (saveBtn) { e.stopPropagation(); const t = searchTracks.find(x => x.id === saveBtn.dataset.saveId); if (t) saveTrackToVault(t); return; }
+    const addBtn = e.target.closest('[data-add-id]');
+    if (addBtn) { e.stopPropagation(); const t = searchTracks.find(x => x.id === addBtn.dataset.addId); if (t) openPickPlaylist(t); return; }
+    const row = e.target.closest('[data-play-id]');
+    if (row) { const t = searchTracks.find(x => x.id === row.dataset.playId); if (t) { queue = [...searchTracks]; playTrack(t); } }
+  });
+
+  // Customization Sheet events
+  el('themeBtn').addEventListener('click', () => el('themeSheet').classList.add('open'));
+  el('closeThemeSheet').addEventListener('click', () => el('themeSheet').classList.remove('open'));
+  el('themeGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme-id]');
+    if (!b) return;
+    state.appearance.themeId = b.dataset.themeId;
+    state.appearance.accent = '';
+    saveState(); applyAppearance();
+  });
+  el('accentRow').addEventListener('click', e => {
+    const b = e.target.closest('[data-accent]');
+    if (!b) return;
+    state.appearance.accent = b.dataset.accent;
+    saveState(); applyAppearance();
+  });
+  el('fontGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-font-id]');
+    if (!b) return;
+    state.appearance.fontId = b.dataset.fontId;
+    saveState(); applyAppearance();
+  });
+  el('cornerRow').addEventListener('click', e => {
+    if (e.target.id === 'compactToggle') {
+      state.appearance.compact = !state.appearance.compact;
+      saveState(); applyAppearance();
+      return;
+    }
+    const b = e.target.closest('[data-radius]');
+    if (!b) return;
+    state.appearance.radius = Number(b.dataset.radius);
+    saveState(); applyAppearance();
+  });
+  el('bgUploadInput').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.appearance.bgImage = String(reader.result || '');
+      saveState(); applyAppearance();
+      toast('Custom background applied');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  });
+  el('removeBgBtn').addEventListener('click', () => {
+    state.appearance.bgImage = '';
+    saveState(); applyAppearance();
+    toast('Background photo removed');
+  });
+  el('bgBlurSlider').addEventListener('input', e => {
+    state.appearance.bgBlur = Number(e.target.value);
+    saveState(); applyAppearance();
+  });
+  el('bgDimSlider').addEventListener('input', e => {
+    state.appearance.bgDim = Number(e.target.value);
+    saveState(); applyAppearance();
+  });
+  el('resetLookBtn').addEventListener('click', () => {
+    state.appearance = Object.assign({}, defaultAppearance);
+    saveState(); applyAppearance();
+    toast('Appearance reset');
+  });
+
+  // Swipe events
+  el('swipePlaylistSelect').addEventListener('change', e => {
+    state.targetPlaylistId = e.target.value; saveState();
+    const pl = state.playlists.find(p => p.id === state.targetPlaylistId);
+    if (pl) toast(`Finding "${pl.name}" vibes…`);
+    loadSwipeVibeQueue(activeTab === 'swipe');
+  });
+  el('refreshVibeBtn').addEventListener('click', () => {
+    toast('Refreshing vibe matches…');
+    loadSwipeVibeQueue(activeTab === 'swipe');
+  });
+  el('swipeSkipBtn').addEventListener('click', () => commitSwipe(false));
+  el('swipeKeepBtn').addEventListener('click', () => commitSwipe(true));
+  el('swipeUndoBtn').addEventListener('click', undoSwipe);
+  el('swipePlayBtn').addEventListener('click', () => {
+    const top = swipeQueue[0]; if (!top) return;
+    if (currentTrack && currentTrack.id === top.id) togglePlay();
+    else playTrack(top, { chorusMode: true });
+  });
+
+  document.addEventListener('keydown', e => {
+    if (activeTab !== 'swipe' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key === 'ArrowRight') commitSwipe(true);
+    else if (e.key === 'ArrowLeft') commitSwipe(false);
+    else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  });
+
+  // Playlists events
+  el('createPlaylistBtn').addEventListener('click', () => el('playlistModal').classList.add('open'));
+  el('quickNewPlaylistBtn').addEventListener('click', () => el('playlistModal').classList.add('open'));
+  el('closePlaylistModal').addEventListener('click', () => el('playlistModal').classList.remove('open'));
+  el('confirmCreatePlaylist').addEventListener('click', () => {
+    const name = el('newPlaylistName').value.trim();
+    if (!name) return toast('Enter a playlist name');
+    const newPl = { id: `pl-${Date.now()}`, name, grad: GRADIENTS[state.playlists.length % GRADIENTS.length], tracks: [] };
+    state.playlists.push(newPl); state.targetPlaylistId = newPl.id; openPlaylistId = newPl.id;
+    saveState(); el('newPlaylistName').value = ''; el('playlistModal').classList.remove('open');
+    renderPlaylists(); toast(`Created "${name}"`);
+  });
+
+  el('playlistGrid').addEventListener('click', e => {
+    const playBtn = e.target.closest('[data-play-pl]');
+    if (playBtn) {
+      e.stopPropagation();
+      const pl = state.playlists.find(p => p.id === playBtn.dataset.playPl);
+      if (pl && pl.tracks.length) {
+        queue = [...pl.tracks];
+        playTrack(state.shuffle ? pl.tracks[Math.floor(Math.random() * pl.tracks.length)] : pl.tracks[0]);
+      } else toast('Playlist is empty');
+      return;
+    }
+    const card = e.target.closest('[data-open-pl]');
+    if (card) { openPlaylistId = openPlaylistId === card.dataset.openPl ? null : card.dataset.openPl; renderPlaylists(); }
+  });
+
+  el('playlistDetail').addEventListener('click', e => {
+    if (e.target.id === 'swipeIntoThisPl' && openPlaylistId) { state.targetPlaylistId = openPlaylistId; saveState(); switchTab('swipe'); return; }
+    const delPl = e.target.closest('[data-del-pl]');
+    if (delPl) {
+      state.playlists = state.playlists.filter(p => p.id !== delPl.dataset.delPl);
+      if (state.targetPlaylistId === delPl.dataset.delPl) state.targetPlaylistId = state.playlists[0].id;
+      openPlaylistId = null; saveState(); renderPlaylists(); toast('Playlist deleted'); return;
+    }
+    const rmBtn = e.target.closest('[data-rm-pl-track]');
+    if (rmBtn) {
+      e.stopPropagation();
+      const pl = state.playlists.find(p => p.id === openPlaylistId);
+      if (pl) { pl.tracks = pl.tracks.filter(t => t.id !== rmBtn.dataset.rmPlTrack); saveState(); renderPlaylists(); }
+      return;
+    }
+    const row = e.target.closest('[data-pl-play]');
+    if (row) {
+      const pl = state.playlists.find(p => p.id === openPlaylistId);
+      const t = pl && pl.tracks.find(x => x.id === row.dataset.plPlay);
+      if (t) { queue = [...pl.tracks]; playTrack(t); }
+    }
+  });
+
+  el('closePickModal').addEventListener('click', () => el('pickPlaylistModal').classList.remove('open'));
+  el('pickPlaylistList').addEventListener('click', e => {
+    const card = e.target.closest('[data-pick-pl]');
+    if (!card || !pendingPickTrack) return;
+    const pl = state.playlists.find(p => p.id === card.dataset.pickPl);
+    if (pl) {
+      if (!pl.tracks.some(t => t.id === pendingPickTrack.id)) { pl.tracks.push(pendingPickTrack); saveState(); renderPlaylists(); toast(`Added to "${pl.name}"`); }
+      else toast(`Already in "${pl.name}"`);
+    }
+    el('pickPlaylistModal').classList.remove('open');
+  });
+
+  // Vault events
+  el('localAudioInput').addEventListener('change', e => { importLocalAudioFiles(e.target.files); e.target.value = ''; });
+  el('vaultList').addEventListener('click', e => {
+    const del = e.target.closest('[data-vault-del]');
+    if (del) { e.stopPropagation(); deleteFromVault(del.dataset.vaultDel); return; }
+    const row = e.target.closest('[data-vault-play]');
+    if (row) { const t = vaultMeta.find(x => x.id === row.dataset.vaultPlay); if (t) { queue = [...vaultMeta]; playTrack(t); } }
+  });
+  el('playVaultAllBtn').addEventListener('click', () => { if (!vaultMeta.length) return toast('Vault is empty'); queue = [...vaultMeta]; playTrack(vaultMeta[0]); });
+  el('clearVaultBtn').addEventListener('click', clearVault);
+
+  el('sleepTimerBtn').addEventListener('click', () => {
+    const steps = [0, 15, 30, 60];
+    sleepMinutes = steps[(steps.indexOf(sleepMinutes) + 1) % steps.length];
+    clearTimeout(sleepTimerId);
+    el('sleepTimerBtn').textContent = sleepMinutes ? `Sleep: ${sleepMinutes}m` : 'Sleep: Off';
+    if (sleepMinutes) {
+      sleepTimerId = setTimeout(() => { isPlaying = false; audioEl.pause(); stopDemoLoop(); updatePlayerUI(); toast('Sleep timer paused playback'); }, sleepMinutes * 60000);
+      toast(`Sleep timer set for ${sleepMinutes} min`);
+    }
+  });
+
+  // Playback buttons
+  const toggleShuffle = () => { state.shuffle = !state.shuffle; saveState(); updatePlayerUI(); toast(state.shuffle ? 'Shuffle on' : 'Shuffle off'); };
+  const cycleRepeat = () => {
+    const modes = ['off', 'all', 'one'];
+    state.repeat = modes[(modes.indexOf(state.repeat) + 1) % modes.length];
+    saveState(); updatePlayerUI(); toast(`Repeat: ${state.repeat}`);
+  };
+  el('shuffleBtn').addEventListener('click', toggleShuffle);
+  el('fullShuffleBtn').addEventListener('click', toggleShuffle);
+  el('repeatBtn').addEventListener('click', cycleRepeat);
+  el('fullRepeatBtn').addEventListener('click', cycleRepeat);
+  el('miniPlayBtn').addEventListener('click', togglePlay);
+  el('fullPlayBtn').addEventListener('click', togglePlay);
+  el('miniNextBtn').addEventListener('click', nextTrack);
+  el('fullNextBtn').addEventListener('click', nextTrack);
+  el('miniPrevBtn').addEventListener('click', prevTrack);
+  el('fullPrevBtn').addEventListener('click', prevTrack);
+  el('openFullPlayerBtn').addEventListener('click', () => el('playerSheet').classList.add('open'));
+  el('closePlayerSheet').addEventListener('click', () => el('playerSheet').classList.remove('open'));
+  el('fullSaveVaultBtn').addEventListener('click', () => currentTrack && saveTrackToVault(currentTrack));
+  el('fullAddPlaylistBtn').addEventListener('click', () => currentTrack && openPickPlaylist(currentTrack));
+  el('fullExportBtn').addEventListener('click', () => currentTrack && exportTrackFile(currentTrack));
+
+  el('seekBar').addEventListener('input', e => {
+    const pct = Number(e.target.value) / 100;
+    if (!currentTrack) return;
+    if (currentTrack.isDemo && !activeObjectUrl) { demoElapsed = pct * (currentTrack.duration || 24); updateProgressUI(demoElapsed, currentTrack.duration || 24); }
+    else if (audioEl.duration) audioEl.currentTime = pct * audioEl.duration;
+  });
+
+  document.querySelectorAll('.sheet-backdrop').forEach(bd => {
+    bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
+  });
+
+  /* ---------- Init ---------- */
+  applyAppearance();
+  syncOnlineStatus();
+  renderSearchResults();
+  renderPlaylists();
+  renderSwipeCard(false);
+  refreshVaultMeta();
+  updatePlayerUI();
+})();
+</script>
+</body>
+</html>
