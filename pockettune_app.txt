@@ -1175,6 +1175,10 @@
           <button type="submit" class="search-go">Find</button>
         </form>
 
+        <div class="inline-row" style="gap:6px;">
+          <button type="button" class="chip active" id="srcItunesBtn" style="flex:1;text-align:center;">Mainstream (Swipe 30s + YT Full)</button>
+          <button type="button" class="chip" id="srcArchiveBtn" style="flex:1;text-align:center;">Full Free MP3 (Offline Vault)</button>
+        </div>
         <div class="chips" id="moodChips">
           <button type="button" class="chip active" data-q="OPM hits">OPM Hits</button>
           <button type="button" class="chip" data-q="lofi chill">Lo-Fi Chill</button>
@@ -1397,6 +1401,9 @@
     </div>
 
     <div class="big-cover" id="fullCover" style="background:linear-gradient(135deg,#1db954,#0f3d21);">♪</div>
+    <div id="ytEmbedWrap" style="display:none;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#000;">
+      <iframe id="ytIframe" title="Full Song Player" style="width:100%;height:100%;border:0;" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
 
     <div style="text-align:center;">
       <div id="fullTitle" style="font-size:19px;font-weight:800;">Nothing playing</div>
@@ -2032,6 +2039,7 @@
 
   async function playTrack(track, opts = {}) {
     if (!track) return;
+    if (typeof hideYtEmbed === 'function') hideYtEmbed();
     currentTrack = track;
     isSwipeChorusMode = !!opts.chorusMode;
     isPlaying = true;
@@ -2176,6 +2184,41 @@
       }));
   }
 
+  let searchSource = 'itunes'; // 'itunes' | 'archive'
+
+  async function fetchArchiveFullTracks(q, limit = 12) {
+    const query = `(${q}) AND mediatype:audio AND format:("VBR MP3" OR "MP3")`;
+    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(query)}&fl[]=identifier&fl[]=title&fl[]=creator&rows=${limit}&output=json`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Archive search failed');
+    const data = await res.json();
+    const docs = (data.response && data.response.docs) || [];
+    const results = [];
+    for (let i = 0; i < Math.min(docs.length, 8); i++) {
+      const d = docs[i];
+      try {
+        const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(d.identifier)}/files`);
+        if (!metaRes.ok) continue;
+        const meta = await metaRes.json();
+        const mp3 = (meta.result || []).find(f => f.name && f.name.toLowerCase().endsWith('.mp3'));
+        if (!mp3) continue;
+        results.push({
+          id: `ia-${d.identifier}-${mp3.name}`,
+          title: (d.title || mp3.title || mp3.name.replace(/\.mp3$/i, '')).toString().slice(0, 60),
+          artist: (d.creator || 'Free Full MP3 • Archive.org').toString().slice(0, 48),
+          artwork: `https://archive.org/services/img/${encodeURIComponent(d.identifier)}`,
+          previewUrl: `https://archive.org/download/${encodeURIComponent(d.identifier)}/${encodeURIComponent(mp3.name)}`,
+          duration: parseFloat(mp3.length) || 210,
+          chorusStart: 35,
+          isDemo: false,
+          isFullFree: true,
+          grad: GRADIENTS[i % GRADIENTS.length]
+        });
+      } catch (e) {}
+    }
+    return results;
+  }
+
   /* ---------- Search (Online API + JSONP + Offline Fallback) ---------- */
   let searchReqId = 0;
   async function searchMusic(query) {
@@ -2191,7 +2234,7 @@
     );
 
     try {
-      const items = await fetchItunesTracks(q, 25);
+      const items = searchSource === 'archive' ? await fetchArchiveFullTracks(q, 14) : await fetchItunesTracks(q, 25);
       if (reqId !== searchReqId) return;
       if (items.length) {
         searchTracks = items;
@@ -2302,7 +2345,7 @@
     el('fullCover').innerHTML = renderCoverInner(currentTrack);
     const saved = vaultMeta.some(v => v.id === currentTrack.id);
     el('fullSaveVaultBtn').textContent = saved ? 'Saved in Vault ✓' : 'Save to App Vault';
-    el('playerSourceBadge').textContent = saved ? 'App Vault (Full Offline)' : currentTrack.isDemo ? (isSwipeChorusMode ? 'Chorus Loop' : 'Full Demo Track') : 'Online 30s Preview';
+    el('playerSourceBadge').textContent = saved ? 'App Vault (Full Offline)' : currentTrack.isFullFree ? 'Full Free MP3 (Archive)' : currentTrack.isDemo ? (isSwipeChorusMode ? 'Chorus Loop' : 'Full Demo Track') : 'Online 30s Preview (tap Full Song)';
   }
 
   function renderSearchResults() {
@@ -2653,6 +2696,20 @@
   /* ---------- Event Wiring ---------- */
   document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   el('searchForm').addEventListener('submit', e => { e.preventDefault(); searchMusic(el('searchInput').value); });
+  el('srcItunesBtn').addEventListener('click', () => {
+    searchSource = 'itunes';
+    el('srcItunesBtn').classList.add('active');
+    el('srcArchiveBtn').classList.remove('active');
+    toast('Mainstream: 30s Swipe + Inline YT Full Song');
+    if (el('searchInput').value.trim()) searchMusic(el('searchInput').value);
+  });
+  el('srcArchiveBtn').addEventListener('click', () => {
+    searchSource = 'archive';
+    el('srcArchiveBtn').classList.add('active');
+    el('srcItunesBtn').classList.remove('active');
+    toast('Full Free MP3 mode (downloadable to Vault)');
+    searchMusic(el('searchInput').value.trim() || 'lofi chill');
+  });
   el('voiceSearchBtn').addEventListener('click', startVoiceSearch);
 
   el('moodChips').addEventListener('click', e => {
@@ -2873,10 +2930,33 @@
   el('fullSaveVaultBtn').addEventListener('click', () => currentTrack && saveTrackToVault(currentTrack));
   el('fullAddPlaylistBtn').addEventListener('click', () => currentTrack && openPickPlaylist(currentTrack));
   el('fullExportBtn').addEventListener('click', () => currentTrack && exportTrackFile(currentTrack));
+  let ytModeOn = false;
+  function hideYtEmbed() {
+    ytModeOn = false;
+    const w = el('ytEmbedWrap');
+    const ifr = el('ytIframe');
+    if (w) w.style.display = 'none';
+    if (ifr) ifr.src = 'about:blank';
+    el('fullCover').style.display = 'grid';
+    el('fullOpenFullBtn').textContent = 'Full Song (YT)';
+  }
+  el('closePlayerSheet').addEventListener('click', hideYtEmbed);
   el('fullOpenFullBtn').addEventListener('click', () => {
     if (!currentTrack) return;
-    const q = encodeURIComponent(`${currentTrack.title} ${currentTrack.artist}`);
-    window.open(`https://music.youtube.com/search?q=${q}`, '_blank', 'noopener');
+    if (ytModeOn) { hideYtEmbed(); return; }
+    // Pause 30s preview audio so only the full song plays
+    isPlaying = false;
+    audioEl.pause();
+    stopDemoLoop();
+    updatePlayerUI();
+    ytModeOn = true;
+    el('fullCover').style.display = 'none';
+    el('ytEmbedWrap').style.display = 'block';
+    const q = encodeURIComponent(`${currentTrack.title} ${currentTrack.artist} official audio`);
+    el('ytIframe').src = `https://www.youtube.com/embed?listType=search&list=${q}&autoplay=1`;
+    el('fullOpenFullBtn').textContent = 'Back to Audio';
+    el('playerSourceBadge').textContent = 'Full Song (YouTube Inline)';
+    toast('Playing full song inline');
   });
   el('checkUpdateBtn').addEventListener('click', async () => {
     const btn = el('checkUpdateBtn');
