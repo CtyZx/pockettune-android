@@ -28,6 +28,7 @@ jobs:
           mkdir -p app/src/main/assets app/src/main/java/com/pockettune/app app/src/main/res/values
           cp pockettune_app.txt app/src/main/assets/index.html
 
+          python3 -m pip install --quiet pillow
           python3 - << 'PY'
           import os
           from PIL import Image
