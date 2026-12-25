@@ -1,0 +1,314 @@
+name: Build PocketTune APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+permissions:
+  contents: write
+  
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Prepare Android project files
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/pockettune/app app/src/main/res/values
+          cp pockettune_app.txt app/src/main/assets/index.html
+
+          python3 -m pip install --quiet pillow
+          python3 - << 'PY'
+          import os
+          from PIL import Image
+          img = Image.open("watermarked_img_5178406496853030073.jpg").convert("RGBA")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              d = os.path.join("app/src/main/res", folder)
+              os.makedirs(d, exist_ok=True)
+              r = img.resize((size, size), Image.Resampling.LANCZOS)
+              r.save(os.path.join(d, "ic_launcher.png"), "PNG")
+              r.save(os.path.join(d, "ic_launcher_round.png"), "PNG")
+          PY
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "PocketTune"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx1024m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.pockettune.app'
+              compileSdk 34
+              defaultConfig { applicationId "com.pockettune.app"; minSdk 23; targetSdk 34; versionCode 1; versionName "1.0.0" }
+              buildTypes { debug { minifyEnabled false } }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          dependencies { implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22'); implementation 'androidx.appcompat:appcompat:1.7.0' }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources><string name="app_name">PocketTune</string></resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/styles.xml
+          <resources><style name="AppTheme" parent="Theme.AppCompat.NoActionBar"><item name="android:windowBackground">#0b0d12</item><item name="android:statusBarColor">#0b0d12</item><item name="android:navigationBarColor">#0b0d12</item></style></resources>
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <application android:allowBackup="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="@string/app_name" android:supportsRtl="true" android:theme="@style/AppTheme" android:usesCleartextTraffic="true">
+                  <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true" android:launchMode="singleTop">
+                      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/pockettune/app/MainActivity.java
+          package com.pockettune.app;
+          import android.Manifest;
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.PermissionRequest;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.activity.OnBackPressedCallback;
+          import androidx.activity.result.ActivityResultLauncher;
+          import androidx.activity.result.contract.ActivityResultContracts;
+          import androidx.appcompat.app.AppCompatActivity;
+          import androidx.core.content.ContextCompat;
+          public class MainActivity extends AppCompatActivity {
+              private WebView webView;
+              private ValueCallback<Uri[]> fileCallback;
+              private ActivityResultLauncher<Intent> filePickerLauncher;
+              private ActivityResultLauncher<String> micPermissionLauncher;
+              private PermissionRequest pendingWebPermission;
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  filePickerLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                      if (fileCallback == null) return;
+                      Uri[] results = null;
+                      if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                          Intent data = result.getData();
+                          if (data.getClipData() != null) {
+                              int count = data.getClipData().getItemCount();
+                              results = new Uri[count];
+                              for (int i = 0; i < count; i++) results[i] = data.getClipData().getItemAt(i).getUri();
+                          } else if (data.getData() != null) results = new Uri[]{ data.getData() };
+                      }
+                      fileCallback.onReceiveValue(results);
+                      fileCallback = null;
+                  });
+                  micPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                      if (pendingWebPermission != null) {
+                          if (granted) pendingWebPermission.grant(pendingWebPermission.getResources());
+                          else pendingWebPermission.deny();
+                          pendingWebPermission = null;
+                      }
+                  });
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(0xFF0b0d12);
+                  setContentView(webView);
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setAllowContentAccess(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  webView.setWebViewClient(new WebViewClient());
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override public void onPermissionRequest(PermissionRequest request) {
+                          for (String res : request.getResources()) {
+                              if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                                  if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(request.getResources());
+                                  else { pendingWebPermission = request; micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO); }
+                                  return;
+                              }
+                          }
+                          request.deny();
+                      }
+                      @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                          if (fileCallback != null) fileCallback.onReceiveValue(null);
+                          fileCallback = callback;
+                          Intent intent = params.createIntent();
+                          intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                          try { filePickerLauncher.launch(intent); } catch (Exception e) { fileCallback = null; return false; }
+                          return true;
+                      }
+                  });
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override public void handleOnBackPressed() { if (webView.canGoBack()) webView.goBack(); else finish(); }
+                  });
+                  webView.loadUrl("file:///android_asset/index.html");
+              }
+              @Override protected void onDestroy() { if (webView != null) webView.destroy(); super.onDestroy(); }
+          }
+          EOF
+
+      - name: Install yt-dlp and ffmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp
+          chmod a+rx /usr/local/bin/yt-dlp
+          yt-dlp --version
+
+      - name: Download songs from YouTube
+        run: |
+          mkdir -p app/src/main/assets/songs
+          if [ -f songs.txt ]; then
+            while IFS= read -r url; do
+              [ -z "$url" ] && continue
+              [[ "$url" =~ ^[[:space:]]*# ]] && continue
+              echo "Downloading: $url"
+              yt-dlp -x --audio-format mp3 --audio-quality 0 \
+                --output "app/src/main/assets/songs/%(title)s.%(ext)s" \
+                --restrict-filenames \
+                "$url" || echo "Failed: $url"
+            done < songs.txt
+          else
+            echo "No songs.txt found, skipping YouTube downloads"
+          fi
+          ls -la app/src/main/assets/songs/ 2>/dev/null || echo "No songs downloaded"
+
+      - name: Generate built-in songs manifest
+        run: |
+          python3 - << 'PY'
+          import os, json, re
+          songs_dir = "app/src/main/assets/songs"
+          tracks = []
+          if os.path.isdir(songs_dir):
+            for f in sorted(os.listdir(songs_dir)):
+              if f.lower().endswith((".mp3", ".m4a", ".wav", ".ogg")):
+                name = os.path.splitext(f)[0]
+                # Clean up title: replace underscores/dashes with spaces, title case
+                clean = name.replace("_", " ").replace("-", " ")
+                clean = re.sub(r"\s+", " ", clean).strip()
+                tracks.append({
+                  "id": f"builtin-{abs(hash(f)) % 1000000}",
+                  "title": clean or "Unknown Track",
+                  "artist": "YouTube Import",
+                  "duration": 0,
+                  "isDemo": False,
+                  "chorusStart": 0,
+                  "previewUrl": f"file:///android_asset/songs/{f}",
+                  "artwork": "",
+                  "grad": "linear-gradient(135deg,#1db954,#064e3b)",
+                  "isBuiltIn": True
+                })
+          with open("app/src/main/assets/songs.json", "w") as out:
+            json.dump(tracks, out, indent=2)
+          print(f"Generated {len(tracks)} built-in tracks")
+          PY
+
+      - name: Patch app HTML with built-in YouTube songs
+        run: |
+          python3 - << 'PY'
+          import json, re
+          with open("app/src/main/assets/songs.json") as f:
+            tracks = json.load(f)
+          html_path = "app/src/main/assets/index.html"
+          with open(html_path) as f:
+            content = f.read()
+
+          # Build JS array of built-in tracks
+          js_items = []
+          for t in tracks:
+            js_items.append(
+              "    {\n"
+              f"      id: {json.dumps(t['id'])},\n"
+              f"      title: {json.dumps(t['title'])},\n"
+              f"      artist: {json.dumps(t['artist'])},\n"
+              f"      duration: {t['duration']},\n"
+              f"      isDemo: {str(t['isDemo']).lower()},\n"
+              f"      chorusStart: {t['chorusStart']},\n"
+              f"      previewUrl: {json.dumps(t['previewUrl'])},\n"
+              f"      artwork: {json.dumps(t['artwork'])},\n"
+              f"      grad: {json.dumps(t['grad'])},\n"
+              f"      isBuiltIn: {str(t['isBuiltIn']).lower()}\n"
+              "    }"
+            )
+          js_array = "const BUILT_IN_TRACKS = [\n" + ",\n".join(js_items) + "\n];\n\n" if js_items else "const BUILT_IN_TRACKS = [];\n\n"
+
+          # Inject BUILT_IN_TRACKS before DEMO_TRACKS definition
+          marker = "const DEMO_TRACKS = ["
+          if marker in content and "const BUILT_IN_TRACKS" not in content:
+            content = content.replace(marker, js_array + marker, 1)
+
+          # Make search/swipe/queue include built-in tracks
+          patterns = [
+            ("let searchTracks = [...DEMO_TRACKS];", "let searchTracks = [...DEMO_TRACKS, ...BUILT_IN_TRACKS];"),
+            ("let swipeQueue = [...DEMO_TRACKS];", "let swipeQueue = [...DEMO_TRACKS, ...BUILT_IN_TRACKS];"),
+            ("let queue = [...DEMO_TRACKS];", "let queue = [...DEMO_TRACKS, ...BUILT_IN_TRACKS];"),
+          ]
+          for old, new in patterns:
+            if old in content:
+              content = content.replace(old, new, 1)
+
+          # Inject JSON data block for runtime access
+          head_marker = "</head>"
+          if head_marker in content and "BUILT_IN_SONGS_JSON" not in content:
+            script_tag = f'\n<script id="builtin-songs-data">const BUILT_IN_SONGS_JSON = {json.dumps(tracks)};</script>\n</head>'
+            content = content.replace(head_marker, script_tag, 1)
+
+          with open(html_path, "w") as f:
+            f.write(content)
+          print(f"Patched {html_path} with {len(tracks)} built-in YouTube tracks")
+          PY
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Copy APK for direct release download
+        run: cp app/build/outputs/apk/debug/app-debug.apk PocketTune-latest.apk
+        
+      - name: Publish direct APK to GitHub Releases (no zip)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PocketTune Latest APK
+          body: Direct APK download (no zip). Tap PocketTune-latest.apk below to install or update.
+          files: PocketTune-latest.apk
+          overwrite: true
